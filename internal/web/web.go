@@ -53,6 +53,9 @@ func (s *Server) Routes() http.Handler {
 	s.pending = map[string]pendingLogin{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.landing)
+	mux.HandleFunc("GET /favicon.svg", serveAsset(iconSVG, "image/svg+xml"))
+	mux.HandleFunc("GET /favicon.ico", serveAsset(iconSVG, "image/svg+xml"))
+	mux.HandleFunc("GET /apple-touch-icon.png", serveAsset(touchIcon, "image/png"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /sample", s.sampleReport)
 	mux.HandleFunc("GET /privacy", s.privacy)

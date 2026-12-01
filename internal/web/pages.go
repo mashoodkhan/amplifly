@@ -84,8 +84,8 @@ func (s *Server) data(r *http.Request) pageData {
 }
 
 const layoutTop = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{block "title" .}}{{.Product}}{{end}}</title><style>` + baseCSS + `</style></head><body><div class="w">
-<nav><a class="logo" href="/">{{.Product}}</a><div>{{if .User}}<a class="btn small ghost" href="/app">Your reports</a>{{else}}<a class="btn small ghost" href="/sample" style="margin-right:6px">Sample report</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div></nav>`
+<title>{{block "title" .}}{{.Product}}{{end}}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><style>` + baseCSS + `</style></head><body><div class="w">
+<nav><a class="logo" href="/" style="display:flex;align-items:center;gap:8px"><img src="/favicon.svg" alt="" width="28" height="28">{{.Product}}</a><div>{{if .User}}<a class="btn small ghost" href="/app">Your reports</a>{{else}}<a class="btn small ghost" href="/sample" style="margin-right:6px">Sample report</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div></nav>`
 
 const layoutBottom = `<footer><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a>
 <p>© {{.Year}} {{.LegalName}}. {{.Product}} is not affiliated with X Corp. or xAI.</p></footer></div>
