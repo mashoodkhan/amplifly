@@ -124,7 +124,23 @@ const pricingBlock = `
 
 // Landing-only styles.
 const homeCSS = `<style>
-.hero{background:var(--tint);padding:28px 0 0;overflow:hidden}
+.hero{position:relative;background:var(--tint);padding:28px 0 0;overflow:hidden;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:0;z-index:-2;
+ background:radial-gradient(circle,rgba(15,20,25,.13) 1.2px,transparent 1.4px) 0 0/22px 22px;
+ -webkit-mask-image:radial-gradient(ellipse 80% 70% at 70% 40%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 70% 40%,#000 30%,transparent 75%)}
+.glow{position:absolute;z-index:-2;border-radius:50%;filter:blur(60px);opacity:.55;pointer-events:none}
+.glow.a{width:520px;height:520px;background:#8CCBF7;right:-120px;top:-140px;animation:driftA 18s ease-in-out infinite alternate}
+.glow.b{width:420px;height:420px;background:#C9E7FC;left:-140px;bottom:-200px;animation:driftB 22s ease-in-out infinite alternate}
+@keyframes driftA{to{transform:translate(-80px,60px) scale(1.08)}}
+@keyframes driftB{to{transform:translate(90px,-50px) scale(1.1)}}
+.growth{position:absolute;left:0;right:0;bottom:0;width:100%;height:62%;z-index:-1;pointer-events:none}
+.growth .line{fill:none;stroke:var(--sky);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2400;stroke-dashoffset:0;animation:draw 2.6s cubic-bezier(.5,0,.2,1) .3s backwards;opacity:.55}
+.growth .area{fill:url(#gfill);animation:fadeIn 1.2s ease 2.2s backwards}
+.growth .dot{fill:var(--sky);animation:fadeIn .4s ease 2.8s backwards}
+.growth .ping{fill:none;stroke:var(--sky);stroke-width:2;opacity:0;transform-origin:center;transform-box:fill-box;animation:ping 2.4s ease-out 3s infinite}
+@keyframes draw{from{stroke-dashoffset:2400}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes ping{0%{opacity:.7;transform:scale(.6)}100%{opacity:0;transform:scale(2.6)}}
 .hero .w{display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:end}
 .hero-copy{padding:24px 0 72px}
 .hero h1{margin-bottom:24px}
@@ -133,11 +149,28 @@ const homeCSS = `<style>
 .hero .fine{font-size:14px;color:var(--sub)}
 
 /* the stack of Friday reports */
-.stack{position:relative;height:540px;align-self:stretch}
+.stack{position:relative;height:560px;align-self:stretch}
+.chip{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--ink);border-radius:999px;padding:8px 14px 8px 10px;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 10px 24px -12px rgba(15,40,70,.45);animation:pop .5s cubic-bezier(.2,1.4,.4,1) backwards,bob 5s ease-in-out infinite}
+.chip i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff;background:var(--sky)}
+.chip i.g{background:var(--up)}.chip i.k{background:var(--ink)}
+.chip.c1{left:-18%;top:330px;animation-delay:1.4s,2s}
+.chip.c2{right:-6%;top:4px;animation-delay:1.9s,2.6s}
+.chip.c3{right:-8%;top:640px;animation-delay:2.4s,3.1s}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -7px}}
+
+/* ticker */
+.ticker{background:var(--ink);color:#fff;overflow:hidden;white-space:nowrap;padding:16px 0;font-weight:600;font-size:16px}
+.ticker .track{display:inline-flex;gap:44px;padding-left:44px;animation:scroll 48s linear infinite}
+.ticker:hover .track{animation-play-state:paused}
+.ticker span{display:inline-block}
+.ticker b{color:var(--sky);font-weight:700}
+.ticker span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sky);margin-right:12px;vertical-align:middle}
+@keyframes scroll{to{transform:translateX(-50%)}}
 .sheet{position:absolute;left:50%;width:min(420px,92%);background:#fff;border-radius:14px;border:1.5px solid var(--ink);padding:22px 24px;box-shadow:0 18px 40px -18px rgba(15,40,70,.35)}
 .sheet.back2{top:70px;transform:translateX(-46%) rotate(6deg);opacity:.6;height:440px}
 .sheet.back1{top:52px;transform:translateX(-52%) rotate(2.2deg);opacity:.85;height:460px}
-.sheet.front{top:30px;transform:translateX(-50%) rotate(-2.5deg);animation:drop .7s cubic-bezier(.2,.9,.25,1.15) .15s both}
+.sheet.front{top:30px;transform:translateX(-50%) rotate(-2.5deg);animation:drop .7s cubic-bezier(.2,.9,.25,1.15) .15s backwards}
 @keyframes drop{from{transform:translateX(-50%) translateY(-60px) rotate(-9deg);opacity:0}to{transform:translateX(-50%) rotate(-2.5deg);opacity:1}}
 .sheet .stub{position:absolute;bottom:18px;left:24px;font-size:13px;color:var(--sub)}
 .r-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
@@ -149,7 +182,9 @@ const homeCSS = `<style>
 .r-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:14px}
 .r-row div{font-size:12px;color:var(--sub)}.r-row b{display:block;font-size:17px;color:var(--ink)}
 .bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-bottom:6px}
-.bars i{flex:1;background:var(--sky);border-radius:3px 3px 0 0;display:block}
+.bars i{flex:1;background:var(--sky);border-radius:3px 3px 0 0;display:block;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.9,.3,1.2) both}
+.bars i:nth-child(1){animation-delay:.75s}.bars i:nth-child(2){animation-delay:.82s}.bars i:nth-child(3){animation-delay:.89s}.bars i:nth-child(4){animation-delay:.96s}.bars i:nth-child(5){animation-delay:1.03s}.bars i:nth-child(6){animation-delay:1.1s}.bars i:nth-child(7){animation-delay:1.17s}
+@keyframes grow{from{transform:scaleY(0)}}
 .bars i.lo{background:#BFD9F2}
 .days{display:flex;gap:6px;font-size:11px;color:var(--sub);margin-bottom:14px}.days span{flex:1;text-align:center}
 .r-post{background:var(--fog);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
@@ -214,12 +249,19 @@ details p{color:var(--sub);margin:10px 0 0;max-width:36em}
  .plan.agency{grid-template-columns:1fr}
  .steps{grid-template-columns:1fr;gap:22px}
 }
-@media(max-width:560px){.plans{grid-template-columns:1fr}.stack{height:640px}.sheet.back2{display:none}.r-big{font-size:52px}}
+@media(max-width:560px){.chip.c2{right:0}.chip.c1{left:0;top:300px}.chip.c3{right:0}.plans{grid-template-columns:1fr}.stack{height:640px}.sheet.back2{display:none}.r-big{font-size:52px}}
 </style>`
 
 var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS + `
 <main>
-<section class="hero"><div class="w">
+<section class="hero"><span class="glow a"></span><span class="glow b"></span>
+<svg class="growth" viewBox="0 0 1440 400" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D9BF0" stop-opacity=".18"/><stop offset="1" stop-color="#1D9BF0" stop-opacity="0"/></linearGradient></defs>
+  <path class="area" d="M0 388 L120 380 L240 384 L360 372 L480 378 L600 362 L720 350 L840 290 L960 300 L1080 200 L1200 214 L1320 110 L1440 60 L1440 400 L0 400 Z"/>
+  <path class="line" d="M0 388 L120 380 L240 384 L360 372 L480 378 L600 362 L720 350 L840 290 L960 300 L1080 200 L1200 214 L1320 110 L1440 60"/>
+  <circle class="dot" cx="1320" cy="110" r="7"/><circle class="ping" cx="1320" cy="110" r="7"/>
+</svg>
+<div class="w">
   <div class="hero-copy">
     {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
     <h1>Every Friday, find out what's working.</h1>
@@ -228,11 +270,14 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
     <p class="fine">Starting with X, more platforms soon. Read-only: we never post anything for you.</p>
   </div>
   <div class="stack" aria-hidden="true">
+    <div class="chip c1"><i>▲</i>46% impressions</div>
+    <div class="chip c2"><i class="g">+</i>375 new followers</div>
+    <div class="chip c3"><i class="k">★</i>Best post: 48.2k views</div>
     <div class="sheet back2"><span class="stub">Nov 5 – Nov 11</span></div>
     <div class="sheet back1"><span class="stub">Nov 12 – Nov 18</span></div>
     <div class="sheet front">
       <div class="r-head"><div><b>Your week</b><span>@sample_creator</span></div><span>Nov 19 – Nov 25</span></div>
-      <div class="r-big"><span class="mark">254.7k</span><small>▲ 46%</small></div>
+      <div class="r-big"><span class="mark" data-count="254.7" data-suffix="k">254.7k</span><small>▲ 46%</small></div>
       <div class="r-label">impressions, compared with last week</div>
       <div class="r-row"><div><b>3.8%</b>engagement</div><div><b>1,275</b>profile clicks</div><div><b>+375</b>followers</div></div>
       <div class="bars"><i style="height:100%"></i><i style="height:59%"></i><i style="height:48%"></i><i class="lo" style="height:15%"></i><i style="height:54%"></i><i class="lo" style="height:14%"></i><i style="height:49%"></i></div>
@@ -242,6 +287,10 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
     </div>
   </div>
 </div></section>
+
+<div class="ticker" aria-hidden="true"><div class="track">
+  {{range $i := .TickerTimes}}<span>Threads got <b>2.3×</b> more reach than single posts</span><span>8 PM posts averaged <b>29.8k</b> impressions</span><span>Replies to one account brought <b>157</b> profile clicks</span><span>Image posts beat text by <b>2.6×</b></span><span><b>26</b> generic replies flagged</span><span>Bookmarks up <b>41%</b> on how-to posts</span><span>Best day: <b>Thursday</b></span>{{end}}
+</div></div>
 
 <div class="w"><section class="inside">
   <div class="intro"><h2>A report you can actually act on.</h2><p class="lede sub">No dashboards to dig through. Every Friday you get the few things that matter, in plain words, with the numbers to back them up.</p></div>
@@ -281,6 +330,19 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
     <details><summary>Can I delete my data?</summary><p>Yes, any time from your account page. It deletes your reports and data and disconnects your account.</p></details>
   </div>
 </section></div>
+
+<script>
+(function(){
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach(function(el){
+    var end=parseFloat(el.dataset.count), suf=el.dataset.suffix||'', dec=(el.dataset.count.split('.')[1]||'').length, t0=null, dur=1400, delay=700;
+    el.textContent=(0).toFixed(dec)+suf;
+    function step(t){ if(!t0) t0=t; var p=Math.min(1,(t-t0-delay)/dur); if(p<0){requestAnimationFrame(step);return}
+      var e=1-Math.pow(1-p,3); el.textContent=(end*e).toFixed(dec)+suf; if(p<1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  });
+})();
+</script>
 
 <section class="last"><div class="w"><h2>Your first report is free.</h2><a class="btn" href="/auth/x/login">Get my free report</a></div></section>
 ` + layoutBottom))

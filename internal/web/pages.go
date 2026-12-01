@@ -47,6 +47,7 @@ type pageData struct {
 	Billing                              bool
 	Year                                 int
 	BodyClass                            string
+	TickerTimes                          []int // the ticker content is repeated twice for a seamless loop
 }
 
 func (s *Server) data(r *http.Request) pageData {
@@ -148,6 +149,7 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request) {
 		d.Notice = "Your account and data have been deleted."
 	}
 	d.BodyClass = "home"
+	d.TickerTimes = []int{0, 1}
 	landingTmpl.Execute(w, d)
 }
 
