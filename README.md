@@ -9,7 +9,7 @@ A weekly X (Twitter) growth report. Every Friday each user gets their exact numb
 ## How it works
 
 ```
-Friday, user's local send hour (scheduler, every 5 min)
+Friday, user's local send hour (scheduler wakes at :00 and :30)
   1. xapi       fetch Thu–Wed posts + replies with private metrics (one pull)
   2. stats      every number, ranking and comparison (pure Go, unit-tested)
   3. tone       generic / repeated / AI-phrase / hashtag / link checks (exact counts)

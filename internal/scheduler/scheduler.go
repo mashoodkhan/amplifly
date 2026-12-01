@@ -1,4 +1,9 @@
 // Package scheduler sends weekly reports every Friday at the user's local send hour.
+//
+// It sleeps until the next :00 or :30 (UTC) and only then looks for due reports.
+// Half-hour slots are the fewest wake-ups that still hit 9:00 in every timezone,
+// including UTC+5:30. A check only reads local data; X is called only for
+// reports that are actually due.
 package scheduler
 
 import (
@@ -18,7 +23,7 @@ type Scheduler struct {
 	Store       store.Store
 	Runner      *pipeline.Runner
 	SendHour    int
-	Interval    time.Duration // how often to check, e.g. 5m
+	Slot        time.Duration // wake-up slot, default 30m (aligned to the clock)
 	Concurrency int
 	Log         *slog.Logger
 
@@ -29,23 +34,29 @@ type Scheduler struct {
 // Start runs until ctx is cancelled.
 func (s *Scheduler) Start(ctx context.Context) {
 	s.attempts = map[string]time.Time{}
-	if s.Interval == 0 {
-		s.Interval = 5 * time.Minute
+	if s.Slot == 0 {
+		s.Slot = 30 * time.Minute
 	}
 	if s.Concurrency == 0 {
 		s.Concurrency = 4
 	}
-	t := time.NewTicker(s.Interval)
-	defer t.Stop()
-	s.tick(ctx)
+	s.tick(ctx) // catch up once at startup (e.g. after a deploy during a send slot)
 	for {
+		t := time.NewTimer(time.Until(NextSlot(time.Now(), s.Slot)))
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return
 		case <-t.C:
 			s.tick(ctx)
 		}
 	}
+}
+
+// NextSlot returns the next clock-aligned slot strictly after now
+// (e.g. 10:00, 10:30, 11:00 for a 30m slot), plus a few seconds of margin.
+func NextSlot(now time.Time, slot time.Duration) time.Time {
+	return now.Truncate(slot).Add(slot).Add(5 * time.Second)
 }
 
 func (s *Scheduler) tick(ctx context.Context) {
