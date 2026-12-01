@@ -52,11 +52,23 @@
   .idea .why { color:var(--sub); font-size:13.5px; margin-top:4px; }
   .legend { color:var(--sub); font-size:12px; margin-top:4px; }
   footer { color:var(--sub); font-size:12.5px; text-align:center; margin-top:24px; }
+  .toolbar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px; }
+  .toolbar button { font:inherit; font-size:13px; font-weight:600; background:#fff; border:1px solid #cfd9de; border-radius:999px; padding:6px 14px; cursor:pointer; color:var(--text); }
+  @media print {
+    @page { margin: 14mm; }
+    body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .wrap { max-width:none; padding:0; }
+    .toolbar { display:none; }
+    .kpi, .post, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
+    .kpis, .two { break-inside:avoid; }
+    a { color:var(--text); }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
+<div class="toolbar"><button type="button" onclick="window.print()">Download PDF</button></div>
 {{if .R.Sample}}<div class="banner">Sample report with made-up data, to show what a real report looks like.</div>{{end}}
 {{if .R.Partial}}<div class="banner">This is your first report. Posts from the last couple of days may still be growing, so their numbers can go up.</div>{{end}}
 
