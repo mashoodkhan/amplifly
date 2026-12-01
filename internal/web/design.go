@@ -2,15 +2,14 @@ package web
 
 import "html/template"
 
-// Site look: "the Friday drop". A highlighter-yellow hero with a tall poster
-// headline (Anton) next to a stack of weekly report cards, quiet DM Sans body
-// text everywhere else. Yellow is the brand's one loud thing; ink and white do
-// the rest. Fonts are self-hosted (internal/web/assets/fonts, OFL).
+// Site look: "the Friday drop". A pale-sky hero with a tall poster headline
+// (Anton) next to a stack of weekly report cards, quiet DM Sans body text
+// everywhere else. Colors come from the logo: ink #0F1419 and sky #1D9BF0. Fonts are self-hosted (internal/web/assets/fonts, OFL).
 
 const baseCSS = `
 @font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
 @font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
-:root{--ink:#15171C;--paper:#FFFFFF;--hi:#FFE14D;--fog:#F0F1F3;--sky:#1D9BF0;--up:#0E9F6E;--down:#E5484D;--sub:#5B616E;--line:#E3E5E9;
+:root{--ink:#0F1419;--paper:#FFFFFF;--tint:#E6F4FE;--mark:#9FD5FA;--fog:#F0F2F4;--sky:#1D9BF0;--up:#0E9F6E;--down:#E5484D;--sub:#5B616E;--line:#E3E5E9;
 --display:"Anton","Arial Narrow",Impact,sans-serif;--body:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --text:var(--ink);--good:var(--up);--bad:var(--down);--accent:var(--ink)}
 *{box-sizing:border-box}
@@ -26,7 +25,7 @@ a:hover{text-decoration-color:var(--sky)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em;text-decoration:none}
 .navlinks{display:flex;align-items:center;gap:22px;font-size:15px;font-weight:600}
 .navlinks a{text-decoration:none}.navlinks a:hover{text-decoration:underline}
-.home .top{background:var(--hi)}
+.home .top{background:var(--tint)}
 
 /* type */
 h1,h2{font-family:var(--display);font-weight:400;letter-spacing:.003em;margin:0}
@@ -50,11 +49,11 @@ section{padding:40px 0}
 .grid{display:grid;gap:16px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 .price{font-family:var(--display);font-size:46px;line-height:1;font-weight:400}.price small{font-family:var(--body);font-size:15px;color:var(--sub);margin-left:4px}
 ul.ticks{list-style:none;padding:0;margin:16px 0}ul.ticks li{padding:5px 0 5px 26px;position:relative;font-size:15px;line-height:1.45}
-ul.ticks li:before{content:"✓";position:absolute;left:2px;font-weight:800}
+ul.ticks li:before{content:"✓";position:absolute;left:2px;font-weight:800;color:var(--sky)}
 ul.ticks li.no{color:var(--sub)}ul.ticks li.no:before{content:"–"}
-.pop{background:var(--hi);border-color:var(--ink)}
+.pop{background:var(--tint);border-color:var(--sky)}
 .tag{display:inline-block;font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:6px;padding:3px 9px;margin-bottom:10px}
-.notice{background:#FFF8CC;border:1px solid #F1D54A;padding:12px 16px;border-radius:10px;margin:14px 0}
+.notice{background:var(--tint);border:1px solid #A9D8F8;padding:12px 16px;border-radius:10px;margin:14px 0}
 .legal{max-width:720px}.legal h1{font-size:clamp(44px,6vw,72px);margin:10px 0 6px}.legal h2{font-family:var(--body);font-weight:700;font-size:21px;letter-spacing:-.01em;margin:30px 0 8px;line-height:1.3}
 .legal p,.legal li{color:#2B2F38}
 input,select{width:100%;padding:11px 13px;border:1.5px solid #C9CDD4;border-radius:10px;font:inherit;background:#fff}
@@ -125,17 +124,17 @@ const pricingBlock = `
 
 // Landing-only styles.
 const homeCSS = `<style>
-.hero{background:var(--hi);padding:28px 0 0;overflow:hidden}
+.hero{background:var(--tint);padding:28px 0 0;overflow:hidden}
 .hero .w{display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:end}
 .hero-copy{padding:24px 0 72px}
 .hero h1{margin-bottom:24px}
 .hero .lede{margin:0 0 30px}
 .hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
-.hero .fine{font-size:14px;color:#3F3A1E}
+.hero .fine{font-size:14px;color:var(--sub)}
 
 /* the stack of Friday reports */
 .stack{position:relative;height:540px;align-self:stretch}
-.sheet{position:absolute;left:50%;width:min(420px,92%);background:#fff;border-radius:14px;border:1.5px solid var(--ink);padding:22px 24px;box-shadow:0 18px 40px -18px rgba(40,34,0,.45)}
+.sheet{position:absolute;left:50%;width:min(420px,92%);background:#fff;border-radius:14px;border:1.5px solid var(--ink);padding:22px 24px;box-shadow:0 18px 40px -18px rgba(15,40,70,.35)}
 .sheet.back2{top:70px;transform:translateX(-46%) rotate(6deg);opacity:.6;height:440px}
 .sheet.back1{top:52px;transform:translateX(-52%) rotate(2.2deg);opacity:.85;height:460px}
 .sheet.front{top:30px;transform:translateX(-50%) rotate(-2.5deg);animation:drop .7s cubic-bezier(.2,.9,.25,1.15) .15s both}
@@ -144,7 +143,7 @@ const homeCSS = `<style>
 .r-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
 .r-head b{display:block;font-size:15px}.r-head span{font-size:13px;color:var(--sub)}
 .r-big{font-family:var(--display);font-size:64px;line-height:1;display:flex;align-items:baseline;gap:12px}
-.r-big .mark{background:linear-gradient(transparent 58%,var(--hi) 58%,var(--hi) 92%,transparent 92%);padding:0 4px;margin-left:-4px}
+.r-big .mark{background:linear-gradient(transparent 58%,var(--mark) 58%,var(--mark) 92%,transparent 92%);padding:0 4px;margin-left:-4px}
 .r-big small{font-family:var(--body);font-size:15px;font-weight:700;color:var(--up)}
 .r-label{font-size:13px;color:var(--sub);margin:2px 0 16px}
 .r-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:14px}
@@ -171,7 +170,7 @@ const homeCSS = `<style>
 
 /* how it works: a real sequence */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:8px 0 96px}
-.step .n{font-family:var(--display);font-size:72px;line-height:.9;display:block;margin-bottom:12px}
+.step .n{font-family:var(--display);font-size:72px;line-height:.9;display:block;margin-bottom:12px;color:var(--sky)}
 .step p{margin:0;color:var(--sub)}
 
 /* accuracy */
@@ -187,7 +186,8 @@ const homeCSS = `<style>
 .plan{position:relative;background:#fff;border-radius:14px;padding:24px;display:flex;flex-direction:column;border:1.5px solid transparent}
 .plan.pop .tag{position:absolute;top:-13px;left:22px;margin:0}
 .plan ul.ticks{flex:1}
-.plan.pop{background:var(--hi);border-color:var(--ink)}
+.plan.pop{background:var(--tint);border-color:var(--sky)}
+.plan.pop .tag{background:var(--sky)}
 .plan.agency{margin-top:14px;display:grid;grid-template-columns:1fr 1.4fr auto;gap:28px;align-items:center;border-color:var(--ink)}
 .plan.agency ul.ticks{margin:0}
 
@@ -202,7 +202,7 @@ details[open] summary:after{transform:rotate(45deg)}
 details p{color:var(--sub);margin:10px 0 0;max-width:36em}
 
 /* last call */
-.last{background:var(--hi);padding:80px 0}
+.last{background:var(--sky);padding:80px 0}
 .last .w{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
 .last h2{margin:0}
 
