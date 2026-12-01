@@ -10,9 +10,15 @@
   :root { --ink:#0F1419; --sub:#5B616E; --line:#E6E8EC; --sky:#1D9BF0; --tint:#E6F4FE; --fog:#F3F5F7; --up:#0E9F6E; --down:#E5484D; --warn:#C77C02;
           --display:"Anton","Arial Narrow",Impact,sans-serif; --text:var(--ink); --accent:var(--sky); --good:var(--up); --bad:var(--down); }
   * { box-sizing:border-box; }
-  body { margin:0; background:#fff; color:var(--ink); font:15.5px/1.55 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  body { margin:0; background:#F3F6F9; color:var(--ink); font:15.5px/1.55 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
   a { color:var(--ink); text-decoration:underline; text-decoration-color:var(--sky); text-decoration-thickness:1.5px; text-underline-offset:3px; }
-  .wrap { max-width:720px; margin:0 auto; padding:24px 20px 56px; }
+  .wrap { position:relative; max-width:740px; margin:0 auto; padding:24px 20px 56px; }
+  .backdrop { position:absolute; left:0; right:0; top:0; height:420px; z-index:-1; overflow:hidden;
+    background:linear-gradient(180deg,#DCEFFD 0%,rgba(243,246,249,0) 100%); }
+  .backdrop:before { content:""; position:absolute; inset:0;
+    background:radial-gradient(circle,rgba(15,20,25,.12) 1.1px,transparent 1.3px) 0 0/20px 20px;
+    -webkit-mask-image:linear-gradient(180deg,#000 20%,transparent 90%); mask-image:linear-gradient(180deg,#000 20%,transparent 90%); }
+  .backdrop:after { content:""; position:absolute; width:520px; height:520px; right:-160px; top:-260px; border-radius:50%; background:#9FD5FA; filter:blur(70px); opacity:.45; }
 
   .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
   .brand { display:flex; align-items:center; gap:8px; font-weight:800; font-size:15px; text-decoration:none; }
@@ -20,24 +26,25 @@
   .banner { background:var(--tint); border:1px solid #A9D8F8; padding:9px 13px; border-radius:10px; font-size:13.5px; margin-bottom:14px; }
 
   /* the summary block */
-  .hero { background:var(--tint); border-radius:18px; padding:22px 22px 18px; margin-bottom:22px; }
+  .hero { background:var(--ink); color:#fff; border-radius:20px; padding:24px 22px 18px; margin-bottom:14px; position:relative; overflow:hidden; }
+  .hero:after { content:""; position:absolute; right:-60px; bottom:-90px; width:260px; height:260px; border-radius:50%; background:radial-gradient(circle,rgba(29,155,240,.55),rgba(29,155,240,0) 70%); }
+  .hero > * { position:relative; z-index:1; }
   .who { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .who h1 { font-family:var(--display); font-weight:400; font-size:34px; line-height:1; margin:0; }
-  .who span { color:var(--sub); font-size:14px; }
+  .who span { color:#9AA3AE; font-size:14px; }
   .headline { font-size:21px; line-height:1.35; font-weight:700; letter-spacing:-.01em; margin:12px 0 18px; max-width:32em; }
   .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  .kpi { background:#fff; border-radius:12px; padding:11px 12px; }
-  .kpi .label { color:var(--sub); font-size:12.5px; }
+  .kpi { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:11px 12px; }
+  .kpi .label { color:#9AA3AE; font-size:12.5px; }
   .kpi .value { font-family:var(--display); font-size:28px; line-height:1.1; }
   .delta { font-size:12px; font-weight:700; }
-  .delta.up { color:var(--up); } .delta.down { color:var(--down); } .delta.flat { color:var(--sub); }
-  .cap { display:block; color:var(--sub); font-size:12px; line-height:1.35; }
-  .sub-line { color:var(--sub); font-size:13px; margin-top:10px; }
+  .delta.up { color:#3DDC97; } .delta.down { color:#FF7A7F; } .delta.flat { color:#9AA3AE; }
+  .cap { display:block; color:#9AA3AE; font-size:12px; line-height:1.35; }
+  .sub-line { color:#9AA3AE; font-size:13px; margin-top:10px; }
 
   h2 { font-size:18px; margin:0 0 12px; letter-spacing:-.01em; }
   /* section headers */
-  section { margin-bottom:0; padding:26px 0; border-top:1px solid var(--line); }
-  .hero + section { border-top:0; padding-top:4px; }
+  section { background:#fff; border:1px solid #E4E9EF; border-radius:18px; padding:20px 20px 22px; margin-bottom:14px; box-shadow:0 1px 2px rgba(15,20,25,.04); }
   .sh { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
   .sh h2 { margin:0; font-size:19px; }
   .sh p { margin:1px 0 0; color:var(--sub); font-size:13px; }
@@ -84,6 +91,23 @@
   .sig { border:1.5px solid var(--line); border-radius:12px; padding:12px 13px; font-size:13px; color:var(--sub); line-height:1.45; }
   .sig b { display:block; font-family:var(--display); font-weight:400; font-size:30px; line-height:1.1; color:var(--ink); margin-bottom:3px; }
 
+  /* small charts */
+  .meter { height:6px; background:#EEF1F4; border-radius:99px; margin:4px 0 8px; overflow:hidden; }
+  .meter i { display:block; height:100%; background:var(--sky); border-radius:99px; }
+  .dots { display:flex; gap:5px; margin:6px 0 8px; } .dots i { width:12px; height:12px; border-radius:4px; background:#E3E8EE; }
+  .dots i.on { background:var(--up); }
+  .mini { grid-template-columns:1fr auto; row-gap:6px; }
+  .pbar { grid-column:1 / -1; height:5px; background:#EEF1F4; border-radius:99px; overflow:hidden; }
+  .pbar i { display:block; height:100%; background:var(--sky); border-radius:99px; }
+  .pbar.low i { background:var(--down); }
+  .ring { width:74px; height:74px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:conic-gradient(var(--rc) calc(var(--p)*1%), #EEF1F4 0); }
+  .ring:before { content:""; grid-area:1/1; width:58px; height:58px; border-radius:50%; background:#fff; }
+  .ring .score { grid-area:1/1; position:relative; font-size:28px; min-width:0; }
+  .ring.good { --rc:var(--up); } .ring.ok { --rc:var(--warn); } .ring.bad { --rc:var(--down); }
+  .cbar { display:inline-block; vertical-align:middle; width:110px; height:7px; background:#EEF1F4; border-radius:99px; overflow:hidden; margin-right:10px; }
+  .cbar i { display:block; height:100%; background:#9AA3AE; border-radius:99px; } .cbar.you i { background:var(--sky); }
+
   /* tone */
   .tone { display:flex; gap:16px; align-items:center; }
   .score { font-family:var(--display); font-size:46px; line-height:1; min-width:64px; }
@@ -108,7 +132,8 @@
   }
   @media print {
     @page { margin:12mm; }
-    body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body { -webkit-print-color-adjust:exact; print-color-adjust:exact; background:#fff; }
+    .backdrop { display:none; } section { box-shadow:none; }
     .wrap { max-width:none; padding:0; }
     .toolbar { display:none; }
     .best, .plan, .kpis, .facts, .signals, .sh, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
@@ -117,6 +142,7 @@
 </style>
 </head>
 <body>
+<div class="backdrop" aria-hidden="true"></div>
 <div class="wrap">
 
 <div class="top">
@@ -142,12 +168,12 @@
 <section>
   <div class="sh"><span class="ic c-sky"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5 16 16"/><path d="M8.5 11h5M11 8.5v5"/></svg></span><div><h2>What your analytics won't tell you</h2><p>Your week as ratios, so you can compare week to week</p></div></div>
   <div class="signals">
-    <div class="sig"><b>{{dec .G.TopSharePct}}%</b><span>of your post reach came from your single best post.{{if gt .G.TopSharePct 40.0}} One hit carried the week.{{else}} Reach was spread across posts.{{end}}</span></div>
+    <div class="sig"><b>{{dec .G.TopSharePct}}%</b><div class="meter"><i style="width:{{pctw .G.TopSharePct}}%"></i></div><span>of your post reach came from your single best post.{{if gt .G.TopSharePct 40.0}} One hit carried the week.{{else}} Reach was spread across posts.{{end}}</span></div>
     <div class="sig"><b>{{dec .G.SavesPer1k}}</b><span>saves per 1k views. Saves mean people want to come back to it.</span></div>
     <div class="sig"><b>{{dec .G.SharesPer1k}}</b><span>reposts and quotes per 1k views. That's how often you get passed on.</span></div>
     <div class="sig"><b>{{dec .G.TalksPer1k}}</b><span>replies you got per 1k views. Higher means your posts start conversations.</span></div>
     {{if and .S.Summary.Replies .S.Summary.Originals}}<div class="sig"><b>{{dec .G.RepliesPerPost}}</b><span>replies to match one post's reach. But replies pull {{dec .G.ReplyPull1k}} profile clicks per 1k views vs {{dec .G.PostPull1k}} for posts.</span></div>{{end}}
-    {{if .G.HasFollows}}<div class="sig"><b>{{.G.ActiveDays}}/{{.G.WindowDays}}</b><span>days you posted or replied this week.</span></div>{{end}}
+    {{if .G.HasFollows}}<div class="sig"><b>{{.G.ActiveDays}}/{{.G.WindowDays}}</b><div class="dots">{{range $i := seq .G.WindowDays}}<i class="{{if lt $i $.G.ActiveDays}}on{{end}}"></i>{{end}}</div><span>days you posted or replied this week.</span></div>{{end}}
   </div>
 </section>
 
@@ -173,11 +199,11 @@
   </div>
   {{end}}
   {{range $i, $p := .S.Top}}{{if and (gt $i 0) (lt $i 3)}}
-  <div class="mini"><a class="t" href="{{$p.URL}}">{{short $p.Text 90}}</a><span class="n">{{compact $p.Impressions}}</span></div>
+  <div class="mini"><a class="t" href="{{$p.URL}}">{{short $p.Text 90}}</a><span class="n">{{compact $p.Impressions}}</span><div class="pbar"><i style="width:{{barw $p.Impressions $.TopMax}}%"></i></div></div>
   {{end}}{{end}}
   {{with .S.Bottom}}{{with index . 0}}
   <div class="label-low">Weakest post</div>
-  <div class="mini"><a class="t" href="{{.URL}}">{{short .Text 90}}</a><span class="n low">{{compact .Impressions}}</span></div>
+  <div class="mini"><a class="t" href="{{.URL}}">{{short .Text 90}}</a><span class="n low">{{compact .Impressions}}</span><div class="pbar low"><i style="width:{{barw .Impressions $.TopMax}}%"></i></div></div>
   {{with index $.R.Insights.BottomWhy .ID}}<div class="legend">{{.}}</div>{{end}}
   {{end}}{{end}}
 </section>
@@ -196,7 +222,7 @@
 
 <section>
   <div class="sh"><span class="ic c-rose"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z"/><path d="M9 11h6M9 14h4"/></svg></span><div><h2>Tone check</h2><p>Generic, repeated or AI-sounding patterns</p></div></div>
-  <div class="tone"><div class="score {{.ScoreClass}}">{{.R.Tone.Score}}</div>
+  <div class="tone"><div class="ring {{.ScoreClass}}" style="--p:{{.R.Tone.Score}}"><div class="score {{.ScoreClass}}">{{.R.Tone.Score}}</div></div>
     <div style="font-size:14px">{{.R.Tone.Flagged}} of {{.R.Tone.Checked}} posts and replies had a flag{{if .R.Tone.GenericReplies}}, including {{.R.Tone.GenericReplies}} generic {{plural .R.Tone.GenericReplies "reply" "replies"}}{{end}}.</div></div>
   {{range $i, $f := .R.Tone.Examples}}{{if lt $i 2}}<div class="flag">“{{short $f.Text 120}}”<span>{{$f.Reason}}</span></div>{{end}}{{end}}
 </section>
@@ -213,9 +239,9 @@
   <div class="sh"><span class="ic c-ink"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M11 20c0-3 2.2-5 5-5s5 2 5 5"/></svg></span><div><h2>How you compare</h2><p>Original posts this week, public numbers</p></div></div>
   <table>
     <tr><th>Account</th><th class="n">Posts</th><th class="n">Avg impressions</th><th class="n">Engagement</th></tr>
-    <tr><td><b>You</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n">{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td></tr>
+    <tr><td><b>You</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n"><div class="cbar you"><i style="width:{{barw .S.Summary.AvgOriginalImpressions $.CompMax}}%"></i></div>{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td></tr>
     {{range .R.Competitors}}{{if .Error}}<tr><td>@{{.Username}}</td><td colspan="3" class="legend">{{.Error}}</td></tr>
-    {{else}}<tr><td>{{if .Top}}<a href="{{.Top.URL}}">@{{.Username}}</a>{{else}}@{{.Username}}{{end}}</td><td class="n">{{.Posts}}{{if .Capped}}+{{end}}</td><td class="n">{{int .AvgImpressions}}</td><td class="n">{{pct .ERPct}}</td></tr>{{end}}{{end}}
+    {{else}}<tr><td>{{if .Top}}<a href="{{.Top.URL}}">@{{.Username}}</a>{{else}}@{{.Username}}{{end}}</td><td class="n">{{.Posts}}{{if .Capped}}+{{end}}</td><td class="n"><div class="cbar"><i style="width:{{barw .AvgImpressions $.CompMax}}%"></i></div>{{int .AvgImpressions}}</td><td class="n">{{pct .ERPct}}</td></tr>{{end}}{{end}}
   </table>
   <div class="legend">Each name links to their best post this week. "+" means they posted more than the {{.CompCap}} we read.</div>
 </section>

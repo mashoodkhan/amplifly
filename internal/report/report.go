@@ -94,6 +94,36 @@ var funcs = template.FuncMap{
 		return string(r[:n]) + "…"
 	},
 	"add": func(a, b int) int { return a + b },
+	// barw is value as a % of max for bar widths, at least 2 so tiny values still show.
+	"barw": func(v, max int64) int {
+		if max <= 0 || v <= 0 {
+			return 0
+		}
+		w := int(float64(v) / float64(max) * 100)
+		if w < 2 {
+			w = 2
+		}
+		if w > 100 {
+			w = 100
+		}
+		return w
+	},
+	"pctw": func(p float64) int {
+		if p < 0 {
+			return 0
+		}
+		if p > 100 {
+			return 100
+		}
+		return int(p + .5)
+	},
+	"seq": func(n int) []int {
+		out := make([]int, n)
+		for i := range out {
+			out[i] = i
+		}
+		return out
+	},
 	// dec formats a rate with at most one decimal: 3.0 -> "3", 3.24 -> "3.2"
 	"dec": func(f float64) string {
 		return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.1f", f), "0"), ".")
@@ -134,6 +164,8 @@ type view struct {
 	FDelta     int64
 	HasFDelta  bool
 	CompCap    int
+	TopMax     int64 // best post's impressions, for post bars
+	CompMax    int64 // largest avg impressions in the comparison, for bars
 }
 
 // Render returns the full HTML page for a report.
@@ -164,6 +196,15 @@ func Render(r *Report, baseURL string) ([]byte, error) {
 	}
 	if len(enough) > 1 {
 		v.WorstFmt = &enough[len(enough)-1]
+	}
+	if len(s.Top) > 0 {
+		v.TopMax = s.Top[0].Impressions
+	}
+	v.CompMax = s.Summary.AvgOriginalImpressions
+	for _, c := range r.Competitors {
+		if c.AvgImpressions > v.CompMax {
+			v.CompMax = c.AvgImpressions
+		}
 	}
 	v.TopTargets = s.ReplyTargets
 	if len(v.TopTargets) > 3 {
