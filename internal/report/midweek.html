@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@{{.R.Username}} · Amplifly · Tuesday check</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --text:#0f1419; --sub:#536471; --line:#eff3f4; --accent:#1d9bf0; --bg:#f7f9f9; }
+  * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:28px 18px 60px; }
+  .brand { font-weight:800; font-size:14px; color:var(--sub); text-transform:uppercase; }
+  h1 { font-size:26px; margin:4px 0 2px; letter-spacing:-.02em; } .range { color:var(--sub); font-size:14px; margin-bottom:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .headline { font-size:19px; font-weight:650; }
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; } .kpi .label { color:var(--sub); font-size:12.5px; } .kpi .value { font-size:22px; font-weight:750; }
+  ul { margin:0; padding-left:20px; } li { margin-bottom:8px; }
+  .post .meta { color:var(--sub); font-size:12.5px; display:flex; justify-content:space-between; } .post .text { margin:6px 0 10px; white-space:pre-wrap; word-wrap:break-word; }
+  .nums { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; } a { color:var(--accent); text-decoration:none; }
+  footer { color:var(--sub); font-size:12.5px; text-align:center; margin-top:24px; }
+  @media print { body { background:#fff; } .noprint { display:none; } .card,.kpi { break-inside:avoid; } }
+</style>
+</head>
+<body><div class="wrap">
+<div class="brand">Amplifly · Tuesday check</div>
+<h1>@{{.R.Username}}</h1>
+<div class="range">{{.R.WindowLabel}} so far</div>
+<div class="card headline">{{.R.Insights.Headline}}</div>
+<div class="kpis">
+  <div class="kpi"><div class="label">Posts</div><div class="value">{{.M.Posts}}</div></div>
+  <div class="kpi"><div class="label">Impressions</div><div class="value">{{compact .M.Impressions}}</div></div>
+  <div class="kpi"><div class="label">Engagement rate</div><div class="value">{{pct .M.ERPct}}</div></div>
+</div>
+{{if .Lines}}<div class="card"><ul>{{range .Lines}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{with .M.Best}}<div class="card post"><div class="meta"><span>Best post so far · {{.Posted}}</span><a href="{{.URL}}">Open on X</a></div>
+  <div class="text">{{clip .Text 280}}</div>
+  <div class="nums"><span><b>{{int .Impressions}}</b> impressions</span><span><b>{{int .Likes}}</b> likes</span><span><b>{{int .Reposts}}</b> reposts</span><span><b>{{pct .ERPct}}</b> engagement</span></div></div>{{end}}
+<footer>Original posts only. Every number comes straight from the X API. Your full report arrives Friday.<br>Generated {{.R.GeneratedAt.Format "Jan 2, 2006 3:04 PM MST"}}.</footer>
+</div></body></html>

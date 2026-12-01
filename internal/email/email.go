@@ -57,3 +57,16 @@ func ReportReady(username, windowLabel, headline, link string) (subject, body st
 </div>`, html.EscapeString(windowLabel), html.EscapeString(username), html.EscapeString(headline), html.EscapeString(link))
 	return subject, body
 }
+
+// MidweekReady builds the Tuesday check email.
+func MidweekReady(username, headline, link string) (subject, body string) {
+	subject = "Tuesday check: your week so far on X"
+	body = fmt.Sprintf(`<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1419">
+<p style="color:#536471;font-size:13px;margin:0">AMPLIFLY · TUESDAY CHECK</p>
+<h2 style="margin:6px 0 14px">@%s, here's your week so far</h2>
+<p style="font-size:16px">%s</p>
+<p><a href="%s" style="display:inline-block;background:#0f1419;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">See your check</a></p>
+<p style="color:#536471;font-size:12px">Your full report arrives Friday.</p>
+</div>`, html.EscapeString(username), html.EscapeString(headline), html.EscapeString(link))
+	return subject, body
+}

@@ -15,6 +15,7 @@ import (
 	"amplifly/internal/model"
 	"amplifly/internal/pipeline"
 	"amplifly/internal/plans"
+	"amplifly/internal/report"
 	"amplifly/internal/store"
 	"amplifly/internal/window"
 )
@@ -68,30 +69,39 @@ func (s *Scheduler) tick(ctx context.Context) {
 	now := time.Now()
 	sem := make(chan struct{}, s.Concurrency)
 	var wg sync.WaitGroup
+	run := func(u model.User, w model.Window, kind string, fn func(context.Context, string, model.Window) (*report.Report, error)) {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			rctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+			defer cancel()
+			if _, err := fn(rctx, u.ID, w); err != nil {
+				s.Log.Error(kind+" failed, will retry in 1h", "user", u.Username, "window", w.Key, "err", err)
+				s.markFailed(u.ID, w, time.Now())
+			}
+		}()
+	}
 	for _, u := range users {
-		if !plans.Get(store.PlanFor(s.Store, u, now)).WeeklyReports {
+		lim := plans.Get(store.PlanFor(s.Store, u, now))
+		if !lim.WeeklyReports {
 			continue
 		}
 		loc, err := time.LoadLocation(u.Timezone)
 		if err != nil {
 			loc = time.UTC
 		}
-		w, due := window.DueForWeekly(now, loc, s.SendHour, func(key string) bool { return s.Store.HasWindow(u.ID, key) })
-		if !due || !s.shouldTry(u.ID, w, now) {
+		done := func(key string) bool { return s.Store.HasWindow(u.ID, key) }
+		if w, due := window.DueForWeekly(now, loc, s.SendHour, done); due && s.shouldTry(u.ID, w, now) {
+			run(u, w, "weekly report", s.Runner.Run)
+		}
+		if !lim.MidWeekCheck {
 			continue
 		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(u model.User, w model.Window) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			rctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-			defer cancel()
-			if _, err := s.Runner.Run(rctx, u.ID, w); err != nil {
-				s.Log.Error("weekly report failed, will retry in 1h", "user", u.Username, "window", w.Key, "err", err)
-				s.markFailed(u.ID, w, time.Now())
-			}
-		}(u, w)
+		if w, due := window.DueForMidweek(now, loc, s.SendHour, done); due && s.shouldTry(u.ID, w, now) {
+			run(u, w, "midweek check", s.Runner.RunMidweek)
+		}
 	}
 	wg.Wait()
 }

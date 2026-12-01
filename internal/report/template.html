@@ -62,7 +62,7 @@
 
 <header>
   <div>
-    <div class="brand">Your week on X</div>
+    <div class="brand">Amplifly · Your week on X</div>
     <h1>@{{.R.Username}}</h1>
   </div>
   <div class="range">{{.R.WindowLabel}}</div>
@@ -159,6 +159,24 @@
 <div class="card">
   <h2>Ideas for next week</h2>
   {{range .R.Insights.Ideas}}<div class="idea"><div class="hook">{{.Hook}}</div><div class="why"><span class="pill">{{.Format}}</span> {{.Why}}</div></div>{{end}}
+</div>
+{{end}}
+
+{{if .R.Competitors}}
+<div class="card">
+  <h2>How you compare <small>original posts this week, public numbers</small></h2>
+  <table>
+    <tr><th>Account</th><th class="n">Posts</th><th class="n">Avg impressions</th><th class="n">Engagement rate</th><th class="n">Followers</th></tr>
+    <tr><td><b>@{{.R.Username}} (you)</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n">{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td><td class="n">{{int .S.Summary.Followers}}</td></tr>
+    {{range .R.Competitors}}{{if .Error}}<tr><td>@{{.Username}}</td><td colspan="4" class="legend">{{.Error}}</td></tr>
+    {{else}}<tr><td><a href="https://x.com/{{.Username}}">@{{.Username}}</a></td><td class="n">{{.Posts}}{{if .Capped}}+{{end}}</td><td class="n">{{int .AvgImpressions}}</td><td class="n">{{pct .ERPct}}</td><td class="n">{{int .Followers}}</td></tr>{{end}}{{end}}
+  </table>
+  {{range .R.Competitors}}{{if .Top}}<div class="post" style="margin-top:12px">
+    <div class="meta"><span>@{{.Username}}'s top post{{with .BestFormat}} · best format: {{fmtName .}}{{end}}</span><a href="{{.Top.URL}}">Open on X</a></div>
+    <div class="text">{{clip .Top.Text 280}}</div>
+    <div class="nums"><span><b>{{int .Top.Impressions}}</b> impressions</span><span><b>{{int .Top.Likes}}</b> likes</span><span><b>{{int .Top.Reposts}}</b> reposts</span><span><b>{{pct .Top.ERPct}}</b> engagement</span></div>
+  </div>{{end}}{{end}}
+  <div class="legend">Their numbers are X's public counts for posts they published in the same week. "+" means they posted more than we read ({{.CompCap}} max).</div>
 </div>
 {{end}}
 

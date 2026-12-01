@@ -82,6 +82,8 @@ type User struct {
 	// It has no billing of its own: its plan comes from the owner, and its
 	// reports are emailed to the owner.
 	OwnerID string `json:"owner_id,omitempty"`
+	// Competitors are X usernames (without @) tracked on plans that include it.
+	Competitors []string `json:"competitors,omitempty"`
 	// Billing (Dodo Payments). Plan is set only by verified webhooks.
 	PlanEndsAt         time.Time `json:"plan_ends_at,omitempty"` // cancelled: paid access lasts until then
 	DodoCustomerID     string    `json:"dodo_customer_id,omitempty"`

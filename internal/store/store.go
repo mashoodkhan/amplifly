@@ -29,6 +29,7 @@ type ReportMeta struct {
 	Partial     bool      `json:"partial"`
 	GeneratedAt time.Time `json:"generated_at"`
 	Headline    string    `json:"headline"`
+	Kind        string    `json:"kind,omitempty"`
 }
 
 type Store interface {
@@ -191,7 +192,7 @@ func (s *FileStore) ListReports(userID string) ([]ReportMeta, error) {
 	var out []ReportMeta
 	for _, r := range rs {
 		out = append(out, ReportMeta{ID: r.ID, WindowKey: r.WindowKey, WindowLabel: r.WindowLabel,
-			Partial: r.Partial, GeneratedAt: r.GeneratedAt, Headline: r.Insights.Headline})
+			Partial: r.Partial, GeneratedAt: r.GeneratedAt, Headline: r.Insights.Headline, Kind: r.Kind})
 	}
 	return out, nil
 }
@@ -202,7 +203,7 @@ func (s *FileStore) LastWeekly(userID string) (*report.Report, bool, error) {
 		return nil, false, err
 	}
 	for _, r := range rs {
-		if !r.Partial {
+		if !r.Partial && r.Kind == "" {
 			return r, true, nil
 		}
 	}

@@ -153,5 +153,27 @@ func Report(now time.Time, loc *time.Location) (*report.Report, error) {
 		ID: "sample", UserID: acct.ID, Username: acct.Username, Name: acct.Name,
 		WindowKey: w.Key, WindowLabel: window.Label(w), Timezone: loc.String(),
 		GeneratedAt: now, Stats: st, Tone: tr, Insights: in, Sample: true,
+		Competitors: sampleCompetitors(w, loc),
 	}, nil
+}
+
+// sampleCompetitors are made-up rival accounts for the sample report.
+func sampleCompetitors(w model.Window, loc *time.Location) []stats.Competitor {
+	at := func(d, h int) time.Time { return w.Start.AddDate(0, 0, d).Add(time.Duration(h) * time.Hour) }
+	mk := func(user, name string, followers int64, posts []model.Post) stats.Competitor {
+		return stats.Compare(model.Account{Username: user, Name: name, Followers: followers}, posts, false, loc)
+	}
+	return []stats.Competitor{
+		mk("k8s_kate", "Kate", 18400, []model.Post{
+			{ID: "s901", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at(0, 15), Impressions: 41200, Likes: 1310, Reposts: 220, Bookmarks: 610,
+				Text: "kubectl get pods\n\nme at 3am pretending i understand why it's CrashLoopBackOff"},
+			{ID: "s902", Kind: model.KindThread, Format: model.FormatText, CreatedAt: at(2, 14), Impressions: 15800, Likes: 380, Bookmarks: 520, Text: "how we cut our EKS bill by 38% 🧵"},
+			{ID: "s903", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at(4, 16), Impressions: 22100, Likes: 640, Reposts: 90, Text: "terraform plan: 0 to change\nterraform apply: 14 destroyed"},
+			{ID: "s904", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at(5, 9), Impressions: 9800, Likes: 210, Text: "the 5 stages of a production incident"},
+		}),
+		mk("cloudcostguy", "Cloud Cost Guy", 6900, []model.Post{
+			{ID: "s911", Kind: model.KindPost, Format: model.FormatLink, CreatedAt: at(1, 8), Impressions: 2100, Likes: 22, Text: "new blog: 9 ways to cut your AWS bill"},
+			{ID: "s912", Kind: model.KindPost, Format: model.FormatText, CreatedAt: at(3, 13), Impressions: 6400, Likes: 140, Bookmarks: 95, Text: "NAT gateways are the most expensive thing nobody looks at"},
+		}),
+	}
 }

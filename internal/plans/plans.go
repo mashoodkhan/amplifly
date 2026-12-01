@@ -53,6 +53,9 @@ var All = map[string]Limits{
 		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 5},
 }
 
+// CompetitorPostCap is how many of each competitor's posts one report reads.
+const CompetitorPostCap = 30
+
 // Get returns the limits for a plan; unknown plans get Free limits.
 func Get(plan string) Limits {
 	if l, ok := All[plan]; ok {

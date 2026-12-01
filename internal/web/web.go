@@ -17,6 +17,7 @@ import (
 	"amplifly/internal/crypto"
 	"amplifly/internal/model"
 	"amplifly/internal/pipeline"
+	"amplifly/internal/plans"
 	"amplifly/internal/report"
 	"amplifly/internal/sample"
 	"amplifly/internal/store"
@@ -314,6 +315,9 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u model.Us
 	if len(u.Niche) > 60 {
 		u.Niche = u.Niche[:60]
 	}
+	if lim := plans.Get(store.PlanFor(s.Store, u, time.Now())); lim.Competitors > 0 {
+		u.Competitors = parseHandles(r.FormValue("competitors"), lim.Competitors, u.Username)
+	}
 	if tz := strings.TrimSpace(r.FormValue("timezone")); tz != "" {
 		if _, err := time.LoadLocation(tz); err == nil {
 			u.Timezone = tz
@@ -324,6 +328,25 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u model.Us
 		return
 	}
 	http.Redirect(w, r, "/app", http.StatusSeeOther)
+}
+
+// parseHandles reads "@a, b c" into up to max valid, unique usernames (not your own).
+func parseHandles(raw string, max int, self string) []string {
+	var out []string
+	seen := map[string]bool{strings.ToLower(self): true}
+	for _, f := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' }) {
+		h := strings.TrimPrefix(strings.TrimSpace(f), "@")
+		h = strings.TrimPrefix(strings.TrimPrefix(h, "https://x.com/"), "https://twitter.com/")
+		if !xapi.ValidHandle(h) || seen[strings.ToLower(h)] {
+			continue
+		}
+		seen[strings.ToLower(h)] = true
+		out = append(out, h)
+		if len(out) == max {
+			break
+		}
+	}
+	return out
 }
 
 // ---------- reports ----------
@@ -367,7 +390,7 @@ func (s *Server) toggleShare(w http.ResponseWriter, r *http.Request, u model.Use
 
 // ---------- admin (testing before billing exists) ----------
 
-// POST /admin/run?user=<x user id>&window=weekly|signup
+// POST /admin/run?user=<x user id>&window=weekly|signup|midweek
 func (s *Server) adminRun(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("user")
 	u, ok, err := s.Store.GetUser(id)
@@ -380,12 +403,16 @@ func (s *Server) adminRun(w http.ResponseWriter, r *http.Request) {
 		loc = time.UTC
 	}
 	win := window.Weekly(time.Now(), loc)
-	if r.URL.Query().Get("window") == "signup" {
+	run := s.Runner.Run
+	switch r.URL.Query().Get("window") {
+	case "signup":
 		win = window.Signup(time.Now(), loc)
+	case "midweek":
+		win, run = window.Midweek(time.Now(), loc), s.Runner.RunMidweek
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
-	rep, err := s.Runner.Run(ctx, u.ID, win)
+	rep, err := run(ctx, u.ID, win)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

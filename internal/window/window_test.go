@@ -58,3 +58,33 @@ func TestSignupWindowSkipsLastDay(t *testing.T) {
 		t.Fatalf("signup window = %v – %v partial=%v", w.Start, w.End, w.Partial)
 	}
 }
+
+func TestMidweek(t *testing.T) {
+	ist, _ := time.LoadLocation("Asia/Kolkata")
+	// Tue Dec 1 2026, 10:00 IST
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, ist)
+	w := Midweek(now, ist)
+	if w.Start.Format("Mon Jan 2 15:04") != "Thu Nov 26 00:00" || w.End.Format("Mon Jan 2 15:04") != "Tue Dec 1 00:00" {
+		t.Fatalf("window %v – %v", w.Start, w.End)
+	}
+	// Friday's report window starts on the same Thursday.
+	if fri := Weekly(time.Date(2026, 12, 4, 9, 0, 0, 0, ist), ist); !fri.Start.Equal(w.Start) {
+		t.Fatalf("midweek start %v != Friday window start %v", w.Start, fri.Start)
+	}
+	never := func(string) bool { return false }
+	if _, due := DueForMidweek(time.Date(2026, 12, 1, 8, 59, 0, 0, ist), ist, 9, never); due {
+		t.Error("due before send hour")
+	}
+	if _, due := DueForMidweek(time.Date(2026, 12, 1, 9, 0, 0, 0, ist), ist, 9, never); !due {
+		t.Error("not due at 9:00 Tuesday")
+	}
+	if _, due := DueForMidweek(time.Date(2026, 12, 2, 18, 0, 0, 0, ist), ist, 9, never); !due {
+		t.Error("Wednesday retry not allowed")
+	}
+	if _, due := DueForMidweek(time.Date(2026, 12, 3, 9, 0, 0, 0, ist), ist, 9, never); due {
+		t.Error("due on Thursday")
+	}
+	if _, due := DueForMidweek(now, ist, 9, func(string) bool { return true }); due {
+		t.Error("due again after it was made")
+	}
+}

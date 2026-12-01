@@ -70,3 +70,26 @@ func Label(w model.Window) string {
 	last := w.End.AddDate(0, 0, -1)
 	return w.Start.Format("Jan 2") + " – " + last.Format("Jan 2")
 }
+
+// Midweek returns the window for the Tuesday check: this week's Thursday 00:00
+// up to Tuesday 00:00 (Thu–Mon so far), in loc. It is the first five days of
+// the window that Friday's report will cover.
+func Midweek(now time.Time, loc *time.Location) model.Window {
+	day := startOfDay(now.In(loc))
+	diff := (int(day.Weekday()) - int(time.Tuesday) + 7) % 7
+	tuesday := day.AddDate(0, 0, -diff)
+	start := tuesday.AddDate(0, 0, -5)
+	return model.Window{Start: start, End: tuesday, Key: "mid-" + start.Format(keyLayout)}
+}
+
+// DueForMidweek reports whether the Tuesday check should run now: Tuesday at or
+// after sendHour local time, or Wednesday as a retry, and not yet generated.
+func DueForMidweek(now time.Time, loc *time.Location, sendHour int, alreadyDone func(key string) bool) (model.Window, bool) {
+	local := now.In(loc)
+	w := Midweek(local, loc)
+	sendAt := w.End.Add(time.Duration(sendHour) * time.Hour)
+	if local.Before(sendAt) || local.Sub(w.End) >= 2*24*time.Hour || alreadyDone(w.Key) {
+		return w, false
+	}
+	return w, true
+}

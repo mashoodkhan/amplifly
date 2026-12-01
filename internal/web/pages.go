@@ -107,8 +107,8 @@ const pricingBlock = `
       <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
       <li {{if not .L.NicheTrends}}class="no"{{end}}>What's working in your niche</li>
       <li>Tone check + {{.L.Ideas}} post ideas</li>
-      {{if .L.Competitors}}<li>Track {{.L.Competitors}} competitors (coming soon)</li>{{end}}
-      {{if .L.MidWeekCheck}}<li>Tuesday mid-week check (coming soon)</li>{{end}}
+      {{if .L.Competitors}}<li>Compare with {{.L.Competitors}} competitors every week</li>{{end}}
+      {{if .L.MidWeekCheck}}<li>Tuesday check on your week so far</li>{{end}}
     </ul>
     {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
@@ -160,13 +160,13 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 {{if .UpgradeTo}}<div class="notice">You picked <b>{{.UpgradeTo}}</b>. <form method="post" action="/billing/checkout" style="display:inline"><input type="hidden" name="plan" value="{{.UpgradeKey}}"><button class="btn small" name="interval" value="month">Continue to checkout</button></form></div>{{end}}
 
 <div class="card" style="margin:16px 0"><h3>Your reports</h3>
-{{range .Reports}}<p><a href="/r/{{.ID}}"><b>{{.WindowLabel}}</b></a>{{if .Partial}} <span class="sub">(first report)</span>{{end}}<br><span class="sub">{{.Headline}}</span></p>
+{{range .Reports}}<p><a href="/r/{{.ID}}"><b>{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</b></a>{{if .Partial}} <span class="sub">(first report)</span>{{end}}<br><span class="sub">{{.Headline}}</span></p>
 {{else}}{{if .User.FreeReportNote}}<p class="sub">{{.User.FreeReportNote}}</p>{{else}}<p class="sub">Your first report is being made. Refresh in a minute.</p>{{end}}{{end}}</div>
 
 {{if .Agency}}<div class="card" style="margin:16px 0"><h3>Client accounts <span class="sub" style="font-weight:400">({{len .Linked}} of {{.Slots}})</span></h3>
 {{if not .AgencyActive}}<div class="notice">Your plan no longer includes client accounts, so their weekly reports are paused. Choose Agency again to restart them.</div>{{end}}
 {{range .Linked}}<div style="border-top:1px solid var(--line);padding:12px 0"><b>@{{.User.Username}}</b>
-  {{range .Reports}}<br><a href="/r/{{.ID}}">{{.WindowLabel}}</a>{{if .Partial}} <span class="sub">(first report)</span>{{end}} <span class="sub">{{.Headline}}</span>{{else}}<br><span class="sub">First report is being made. Refresh in a minute.</span>{{end}}
+  {{range .Reports}}<br><a href="/r/{{.ID}}">{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</a>{{if .Partial}} <span class="sub">(first report)</span>{{end}} <span class="sub">{{.Headline}}</span>{{else}}<br><span class="sub">First report is being made. Refresh in a minute.</span>{{end}}
   <form method="post" action="/app/accounts/{{.User.ID}}/remove" style="margin-top:6px" onsubmit="return confirm('Remove @{{.User.Username}} and delete its reports?')"><button class="btn ghost small">Remove</button></form></div>
 {{else}}<p class="sub">No client accounts yet.</p>{{end}}
 {{if and .AgencyActive (lt (len .Linked) .Slots)}}<label>Invite link (valid 7 days). Send it to your client, or open it yourself while signed in to X as the client account.</label>
@@ -181,6 +181,7 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <div class="card" style="margin:16px 0"><h3>Settings</h3><form method="post" action="/app/settings">
 <label>Email for Friday reports</label><input name="email" type="email" value="{{.User.Email}}" placeholder="you@example.com">
 <label>Your niche (used for trends)</label><input name="niche" value="{{.User.Niche}}" placeholder="e.g. devops, marketing, fitness">
+{{if .CompetitorSlots}}<label>Competitors to compare with (up to {{.CompetitorSlots}}, e.g. @levelsio, @swyx)</label><input name="competitors" value="{{range $i, $c := .User.Competitors}}{{if $i}}, {{end}}@{{$c}}{{end}}" placeholder="@handle, @handle">{{end}}
 <label>Timezone</label><input name="timezone" value="{{.User.Timezone}}">
 <p><button class="btn">Save</button></p></form>
 <form method="post" action="/logout"><button class="btn ghost small">Log out</button></form></div>
@@ -263,7 +264,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		Linked                []linkedView
 		Slots                 int
 		InviteURL             string
+		CompetitorSlots       int
 	}{pageData: d, Reports: reps, SendHour: s.Cfg.SendHour, PlanName: plans.Get(plan).Name, Paid: plan != "free"}
+	view.CompetitorSlots = plans.Get(plan).Competitors
 	if u.OwnerID != "" {
 		if o, ok, _ := s.Store.GetUser(u.OwnerID); ok {
 			view.ManagedBy = o.Username

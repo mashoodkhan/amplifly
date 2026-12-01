@@ -18,6 +18,8 @@ import (
 	"amplifly/internal/grok"
 	"amplifly/internal/insights"
 	"amplifly/internal/model"
+	"amplifly/internal/report"
+	"amplifly/internal/stats"
 	"amplifly/internal/store"
 	"amplifly/internal/window"
 	"amplifly/internal/xapi"
@@ -199,5 +201,151 @@ func TestRunEndToEnd(t *testing.T) {
 	}
 	if _, err := r.Run(context.Background(), selfID, w); err == nil {
 		t.Error("second run for the same window should be refused")
+	}
+}
+
+func TestCompetitors(t *testing.T) {
+	loc := time.UTC
+	w := window.Weekly(time.Date(2026, 11, 27, 9, 0, 0, 0, loc), loc)
+	in := w.Start.Add(26 * time.Hour).Format(time.RFC3339)
+	tw := func(id string, impr, likes int) map[string]any {
+		return map[string]any{"id": id, "text": "post " + id, "created_at": in, "conversation_id": id,
+			"public_metrics": map[string]any{"impression_count": impr, "like_count": likes}}
+	}
+	var lookups []string
+	xs := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/users/me":
+			json.NewEncoder(rw).Encode(map[string]any{"data": map[string]any{"id": selfID, "username": "tester", "public_metrics": map[string]any{"followers_count": 10}}})
+		case r.URL.Path == "/users/"+selfID+"/tweets":
+			json.NewEncoder(rw).Encode(map[string]any{"meta": map[string]any{"result_count": 0}})
+		case strings.HasPrefix(r.URL.Path, "/users/by/username/"):
+			name := strings.TrimPrefix(r.URL.Path, "/users/by/username/")
+			lookups = append(lookups, name)
+			if name == "ghost" {
+				json.NewEncoder(rw).Encode(map[string]any{"errors": []any{map[string]any{"title": "Not Found Error"}}})
+				return
+			}
+			json.NewEncoder(rw).Encode(map[string]any{"data": map[string]any{"id": "R_" + name, "username": name, "public_metrics": map[string]any{"followers_count": 5000}}})
+		case r.URL.Path == "/users/R_rival/tweets":
+			if strings.Contains(r.URL.Query().Get("tweet.fields"), "non_public") {
+				t.Error("asked for private metrics of someone else's posts")
+			}
+			json.NewEncoder(rw).Encode(map[string]any{"data": []any{tw("1", 4000, 100), tw("2", 1000, 10)}, "meta": map[string]any{"result_count": 2}})
+		case strings.HasSuffix(r.URL.Path, "/tweets"):
+			json.NewEncoder(rw).Encode(map[string]any{"meta": map[string]any{"result_count": 0}})
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer xs.Close()
+	xapi.BaseURL = xs.URL
+
+	box, _ := crypto.NewBox(make([]byte, 32))
+	st, _ := store.NewFileStore(t.TempDir())
+	acc, _ := box.Seal("access-1")
+	st.UpsertUser(model.User{ID: selfID, Username: "tester", Timezone: "UTC", Plan: "pro", AccessTokenEnc: acc,
+		TokenExpiry: time.Now().Add(time.Hour), Competitors: []string{"rival", "ghost", "third", "fourth"}})
+	r := &Runner{Cfg: config.Config{XPostReadUSD: 0.005, XUserReadUSD: 0.01}, Store: st, Box: box, OAuth: &xapi.OAuth{},
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Writer: &insights.Writer{}}
+	rep, err := r.Run(context.Background(), selfID, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lookups) != 3 || len(rep.Competitors) != 3 {
+		t.Fatalf("Pro tracks 3 competitors, looked up %v, got %d", lookups, len(rep.Competitors))
+	}
+	c := rep.Competitors[0]
+	if c.Username != "rival" || c.Posts != 2 || c.AvgImpressions != 2500 || c.Top == nil || c.Top.ID != "1" {
+		t.Fatalf("rival = %+v", c)
+	}
+	if rep.Competitors[1].Error == "" {
+		t.Fatal("missing account should show a note, not fail the report")
+	}
+	// cost: 2 competitor posts, 1 own profile + 3 competitor lookups (incl. the missing one)
+	if rep.XPostReads != 2 || fmt.Sprintf("%.3f", rep.XCostUSD) != "0.050" {
+		t.Fatalf("reads=%d cost=%.3f", rep.XPostReads, rep.XCostUSD)
+	}
+	html, err := report.Render(rep, "http://app.test")
+	if err != nil || !strings.Contains(string(html), "How you compare") || !strings.Contains(string(html), "@rival") {
+		t.Fatalf("comparison not rendered: %v", err)
+	}
+
+	// Creator doesn't include competitors: nothing fetched.
+	u, _, _ := st.GetUser(selfID)
+	u.Plan = "creator"
+	st.UpsertUser(u)
+	lookups = nil
+	w2 := window.Weekly(time.Date(2026, 12, 4, 9, 0, 0, 0, loc), loc)
+	rep2, err := r.Run(context.Background(), selfID, w2)
+	if err != nil || len(rep2.Competitors) != 0 || len(lookups) != 0 {
+		t.Fatalf("creator fetched competitors: %v %v", err, lookups)
+	}
+}
+
+func TestRunMidweek(t *testing.T) {
+	ist, _ := time.LoadLocation("Asia/Kolkata")
+	w := window.Midweek(time.Date(2026, 12, 1, 9, 0, 0, 0, ist), ist)
+	in := w.Start.Add(30 * time.Hour).Format(time.RFC3339)
+	xs := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/users/me":
+			json.NewEncoder(rw).Encode(map[string]any{"data": map[string]any{"id": selfID, "username": "tester"}})
+		case "/users/" + selfID + "/tweets":
+			if r.URL.Query().Get("exclude") != "replies,retweets" {
+				t.Error("midweek should read original posts only")
+			}
+			json.NewEncoder(rw).Encode(map[string]any{"data": []any{
+				map[string]any{"id": "m1", "text": "hello", "created_at": in, "public_metrics": map[string]any{"impression_count": 2500, "like_count": 50}},
+				map[string]any{"id": "m2", "text": "again", "created_at": in, "public_metrics": map[string]any{"impression_count": 500, "like_count": 10}},
+			}, "meta": map[string]any{"result_count": 2}})
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer xs.Close()
+	xapi.BaseURL = xs.URL
+
+	box, _ := crypto.NewBox(make([]byte, 32))
+	st, _ := store.NewFileStore(t.TempDir())
+	acc, _ := box.Seal("access-1")
+	st.UpsertUser(model.User{ID: selfID, Username: "tester", Timezone: "Asia/Kolkata", Plan: "creator", AccessTokenEnc: acc, TokenExpiry: time.Now().Add(time.Hour)})
+	// last Friday's report: 4 posts on Thu–Mon, 1,800 avg impressions per post
+	last := &report.Report{ID: "last", UserID: selfID, WindowKey: "2026-11-19", GeneratedAt: time.Now().Add(-96 * time.Hour),
+		Stats: stats.Stats{Summary: stats.Summary{AvgOriginalImpressions: 1800},
+			Days: []stats.DayPoint{{Posts: 1}, {Posts: 1}, {Posts: 0}, {Posts: 1}, {Posts: 1}, {Posts: 2}, {Posts: 0}}}}
+	st.SaveReport(last)
+	r := &Runner{Cfg: config.Config{XPostReadUSD: 0.005, XUserReadUSD: 0.01}, Store: st, Box: box, OAuth: &xapi.OAuth{},
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Writer: &insights.Writer{}}
+
+	if _, err := r.RunMidweek(context.Background(), selfID, w); err == nil {
+		t.Fatal("Creator plan got a midweek check")
+	}
+	u, _, _ := st.GetUser(selfID)
+	u.Plan = "pro"
+	st.UpsertUser(u)
+	rep, err := r.RunMidweek(context.Background(), selfID, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Kind != "midweek" || rep.Midweek.Posts != 2 || rep.Midweek.Impressions != 3000 {
+		t.Fatalf("midweek = %+v", rep.Midweek)
+	}
+	if rep.Insights.Headline != "So far this week: 2 posts and 3,000 impressions." {
+		t.Fatalf("headline = %q", rep.Insights.Headline)
+	}
+	joined := strings.Join(rep.Insights.Do, " | ")
+	if !strings.Contains(joined, "you'd posted 4") || !strings.Contains(joined, "2 behind") || !strings.Contains(joined, "1,500 impressions so far, vs 1,800") {
+		t.Fatalf("lines = %s", joined)
+	}
+	if got, _, _ := st.LastWeekly(selfID); got == nil || got.ID != "last" {
+		t.Fatal("the Tuesday check must not count as last week's report")
+	}
+	html, err := report.Render(rep, "http://app.test")
+	if err != nil || !strings.Contains(string(html), "Tuesday check") || strings.Contains(string(html), "<no value>") {
+		t.Fatalf("render: %v", err)
+	}
+	if _, err := r.RunMidweek(context.Background(), selfID, w); err == nil {
+		t.Fatal("second midweek check for the same week should be refused")
 	}
 }

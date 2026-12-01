@@ -11,6 +11,7 @@ import (
 
 	"amplifly/internal/insights"
 	"amplifly/internal/numfmt"
+	"amplifly/internal/plans"
 	"amplifly/internal/stats"
 	"amplifly/internal/tone"
 )
@@ -33,6 +34,10 @@ type Report struct {
 	XCostUSD    float64           `json:"x_cost_usd"`
 	Shared      bool              `json:"shared"`
 	Sample      bool              `json:"sample"` // demo data, shown with a banner
+	Competitors []stats.Competitor `json:"competitors,omitempty"`
+	// Kind is "" for weekly and signup reports, "midweek" for the Tuesday check.
+	Kind    string         `json:"kind,omitempty"`
+	Midweek *stats.Midweek `json:"midweek,omitempty"`
 }
 
 //go:embed template.html
@@ -123,12 +128,16 @@ type view struct {
 	BaseURL     string
 	FDelta      int64
 	HasFDelta   bool
+	CompCap     int
 }
 
 // Render returns the full HTML page for a report.
 func Render(r *Report, baseURL string) ([]byte, error) {
+	if r.Kind == "midweek" {
+		return renderMidweek(r, baseURL)
+	}
 	s := r.Stats
-	v := view{R: r, S: s, BaseURL: baseURL}
+	v := view{R: r, S: s, BaseURL: baseURL, CompCap: plans.CompetitorPostCap}
 	if d := s.Summary.FollowersDelta; d != nil {
 		v.FDelta, v.HasFDelta = *d, true
 	}

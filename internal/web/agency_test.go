@@ -195,3 +195,11 @@ func TestAgencyLinking(t *testing.T) {
 		t.Fatalf("clients left after owner delete: %d", len(left))
 	}
 }
+
+func TestParseHandles(t *testing.T) {
+	got := parseHandles("@levelsio, swyx https://x.com/Rival_1 bad-handle!, @SWYX, tester, @fourth", 3, "Tester")
+	want := []string{"levelsio", "swyx", "Rival_1"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}

@@ -55,3 +55,54 @@ func TestComputeCountsAndWindow(t *testing.T) {
 		t.Fatal("expected a low-sample note")
 	}
 }
+
+func TestCompare(t *testing.T) {
+	loc := time.UTC
+	at := time.Date(2026, 11, 20, 10, 0, 0, 0, loc)
+	posts := []model.Post{
+		{ID: "1", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at, Impressions: 1000, Likes: 40, Reposts: 10},
+		{ID: "2", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at, Impressions: 3000, Likes: 90},
+		{ID: "3", Kind: model.KindThread, Format: model.FormatText, CreatedAt: at, Impressions: 2000, Likes: 10},
+		{ID: "4", Kind: model.KindPost, Format: model.FormatImage, CreatedAt: at, Impressions: 2000, Likes: 10},
+	}
+	c := Compare(model.Account{Username: "rival", Followers: 900}, posts, false, loc)
+	if c.Posts != 4 || c.Impressions != 8000 || c.AvgImpressions != 2000 {
+		t.Fatalf("counts: %+v", c)
+	}
+	if c.ERPct != 2 { // 160 / 8000
+		t.Fatalf("ER = %v", c.ERPct)
+	}
+	if c.Top == nil || c.Top.ID != "2" || c.Top.URL != "https://x.com/rival/status/2" {
+		t.Fatalf("top = %+v", c.Top)
+	}
+	if c.BestFormat != "image" { // 3 image posts, only group with enough data
+		t.Fatalf("best format = %q", c.BestFormat)
+	}
+	if e := Compare(model.Account{Username: "quiet"}, nil, false, loc); e.Posts != 0 || e.Top != nil || e.ERPct != 0 {
+		t.Fatalf("empty: %+v", e)
+	}
+}
+
+func TestComputeMidweek(t *testing.T) {
+	at := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
+	posts := []model.Post{
+		{ID: "a", Kind: model.KindPost, CreatedAt: at, Impressions: 3000, Likes: 60},
+		{ID: "b", Kind: model.KindThread, CreatedAt: at, Impressions: 1000, Likes: 20},
+		{ID: "c", Kind: model.KindReply, CreatedAt: at, Impressions: 9000},
+	}
+	prev := &Stats{Summary: Summary{AvgOriginalImpressions: 1500},
+		Days: []DayPoint{{Posts: 1}, {Posts: 2}, {Posts: 0}, {Posts: 1}, {Posts: 1}, {Posts: 3}, {Posts: 1}}}
+	m := ComputeMidweek(posts, model.Account{Username: "me"}, false, time.UTC, prev)
+	if m.Posts != 2 || m.Impressions != 4000 || m.AvgImpressions != 2000 || m.ERPct != 2 {
+		t.Fatalf("got %+v", m)
+	}
+	if m.Best == nil || m.Best.ID != "a" {
+		t.Fatalf("best = %+v", m.Best)
+	}
+	if !m.HasPrev || m.PrevPostsSameDays != 5 || m.PrevAvgImpressions != 1500 {
+		t.Fatalf("prev: %+v", m)
+	}
+	if n := ComputeMidweek(nil, model.Account{}, false, time.UTC, nil); n.HasPrev || n.Best != nil {
+		t.Fatalf("empty: %+v", n)
+	}
+}
