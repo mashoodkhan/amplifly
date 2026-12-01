@@ -1,0 +1,413 @@
+// Package web serves sign-in, the dashboard and report pages.
+package web
+
+import (
+	"context"
+	"crypto/subtle"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"amplifly/internal/billing"
+	"amplifly/internal/config"
+	"amplifly/internal/crypto"
+	"amplifly/internal/model"
+	"amplifly/internal/pipeline"
+	"amplifly/internal/report"
+	"amplifly/internal/sample"
+	"amplifly/internal/store"
+	"amplifly/internal/window"
+	"amplifly/internal/xapi"
+)
+
+type Server struct {
+	Cfg     config.Config
+	Store   store.Store
+	OAuth   *xapi.OAuth
+	Box     *crypto.Box
+	Runner  *pipeline.Runner
+	Billing *billing.Client // nil when Dodo isn't configured
+	Log     *slog.Logger
+
+	billingMu sync.Mutex
+	linkMu    sync.Mutex // serialises adding agency accounts (slot counting)
+	pendingMu sync.Mutex
+	pending   map[string]pendingLogin // state -> login
+}
+
+type pendingLogin struct {
+	verifier string
+	tz       string
+	plan     string // plan picked on the pricing page before signing in
+	owner    string // set when the login came from an agency invite link
+	expires  time.Time
+}
+
+const sessionCookie = "xr_session"
+
+func (s *Server) Routes() http.Handler {
+	s.pending = map[string]pendingLogin{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.landing)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /sample", s.sampleReport)
+	mux.HandleFunc("GET /privacy", s.privacy)
+	mux.HandleFunc("GET /terms", s.terms)
+	mux.HandleFunc("POST /billing/checkout", s.sameOrigin(s.requireUser(s.checkout)))
+	mux.HandleFunc("POST /billing/portal", s.sameOrigin(s.requireUser(s.portal)))
+	mux.HandleFunc("POST /webhooks/dodo", s.dodoWebhook)
+	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))
+	mux.HandleFunc("POST /app/accounts/{id}/remove", s.sameOrigin(s.requireUser(s.removeLinked)))
+	mux.HandleFunc("GET /auth/x/login", s.login)
+	mux.HandleFunc("GET /auth/x/callback", s.callback)
+	mux.HandleFunc("POST /logout", s.sameOrigin(s.logout))
+	mux.HandleFunc("GET /app", s.requireUser(s.dashboard))
+	mux.HandleFunc("POST /app/settings", s.sameOrigin(s.requireUser(s.saveSettings)))
+	mux.HandleFunc("GET /r/{id}", s.viewReport)
+	mux.HandleFunc("POST /r/{id}/share", s.sameOrigin(s.requireUser(s.toggleShare)))
+	mux.HandleFunc("POST /admin/run", s.admin(s.adminRun))
+	mux.HandleFunc("POST /admin/plan", s.admin(s.adminPlan))
+	return securityHeaders(mux)
+}
+
+func securityHeaders(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("X-Frame-Options", "DENY")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// ---------- sessions ----------
+
+type ctxKey struct{}
+
+func (s *Server) setSession(w http.ResponseWriter, userID string) {
+	exp := time.Now().Add(30 * 24 * time.Hour)
+	val := crypto.Sign(s.Cfg.SessionSecret, fmt.Sprintf("%s|%d", userID, exp.Unix()))
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: val, Path: "/", Expires: exp,
+		HttpOnly: true, Secure: strings.HasPrefix(s.Cfg.BaseURL, "https://"), SameSite: http.SameSiteLaxMode})
+}
+
+func (s *Server) currentUser(r *http.Request) (model.User, bool) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return model.User{}, false
+	}
+	v, ok := crypto.Verify(s.Cfg.SessionSecret, c.Value)
+	if !ok {
+		return model.User{}, false
+	}
+	parts := strings.SplitN(v, "|", 2)
+	if len(parts) != 2 {
+		return model.User{}, false
+	}
+	var exp int64
+	fmt.Sscan(parts[1], &exp)
+	if time.Now().Unix() > exp {
+		return model.User{}, false
+	}
+	u, ok, err := s.Store.GetUser(parts[0])
+	return u, ok && err == nil
+}
+
+func (s *Server) requireUser(next func(http.ResponseWriter, *http.Request, model.User)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u, ok := s.currentUser(r)
+		if !ok {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		next(w, r, u)
+	}
+}
+
+// sameOrigin blocks cross-site form posts (CSRF) by checking Origin/Referer.
+func (s *Server) sameOrigin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			origin = r.Header.Get("Referer")
+		}
+		base, _ := url.Parse(s.Cfg.BaseURL)
+		o, err := url.Parse(origin)
+		if origin == "" || err != nil || base == nil || o.Host != base.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tok := r.Header.Get("X-Admin-Token")
+		if s.Cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(s.Cfg.AdminToken)) != 1 {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// ---------- pages ----------
+
+func (s *Server) sampleReport(w http.ResponseWriter, r *http.Request) {
+	loc, _ := time.LoadLocation("Asia/Kolkata")
+	rep, err := sample.Report(time.Date(2026, 11, 27, 9, 0, 0, 0, loc), loc)
+	if err != nil {
+		http.Error(w, "sample unavailable", http.StatusInternalServerError)
+		return
+	}
+	html, err := report.Render(rep, s.Cfg.BaseURL)
+	if err != nil {
+		http.Error(w, "render error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(html)
+}
+
+// ---------- OAuth ----------
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	p := xapi.NewPKCE()
+	var owner string
+	if inv := r.URL.Query().Get("invite"); inv != "" {
+		id, ok := s.parseInvite(inv, time.Now())
+		if !ok {
+			s.message(w, r, http.StatusBadRequest, "Invite link expired",
+				"This invite link is invalid or older than 7 days. Ask for a fresh link from the agency's dashboard.")
+			return
+		}
+		owner = id
+	}
+	tz := r.URL.Query().Get("tz")
+	if _, err := time.LoadLocation(tz); err != nil || tz == "" {
+		tz = "UTC"
+	}
+	s.pendingMu.Lock()
+	now := time.Now()
+	for k, v := range s.pending { // drop expired logins
+		if now.After(v.expires) {
+			delete(s.pending, k)
+		}
+	}
+	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: r.URL.Query().Get("plan"), owner: owner, expires: now.Add(10 * time.Minute)}
+	s.pendingMu.Unlock()
+	http.Redirect(w, r, s.OAuth.AuthURL(p), http.StatusFound)
+}
+
+func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if e := q.Get("error"); e != "" {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	s.pendingMu.Lock()
+	pl, ok := s.pending[q.Get("state")]
+	delete(s.pending, q.Get("state"))
+	s.pendingMu.Unlock()
+	if !ok || time.Now().After(pl.expires) {
+		http.Error(w, "login expired, please try again", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	tok, err := s.OAuth.Exchange(ctx, q.Get("code"), pl.verifier)
+	if err != nil {
+		s.Log.Error("oauth exchange", "err", err)
+		http.Error(w, "sign-in failed", http.StatusBadGateway)
+		return
+	}
+	acct, err := xapi.New(tok.AccessToken, nil).Me(ctx)
+	if err != nil {
+		s.Log.Error("fetch me", "err", err)
+		http.Error(w, "could not read your X profile", http.StatusBadGateway)
+		return
+	}
+	if pl.owner != "" {
+		s.linkAccount(w, r, pl.owner, acct, tok)
+		return
+	}
+
+	u, existed, _ := s.Store.GetUser(acct.ID)
+	if !existed {
+		u = model.User{ID: acct.ID, Plan: "free", CreatedAt: time.Now(), Timezone: pl.tz}
+	}
+	u.Username, u.Name = acct.Username, acct.Name
+	if u.AccessTokenEnc, err = s.Box.Seal(tok.AccessToken); err == nil {
+		u.RefreshTokenEnc, err = s.Box.Seal(tok.RefreshToken)
+	}
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	u.TokenExpiry = tok.Expiry
+	if err := s.Store.UpsertUser(u); err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	s.setSession(w, u.ID)
+	next := "/app"
+	if pl.plan != "" {
+		next = "/app?upgrade=" + url.QueryEscape(pl.plan)
+	}
+
+	// First report right away, from the last 7 full days, unless an abuse guard says no.
+	if !existed {
+		if note := s.freeReportBlocked(acct); note != "" {
+			u.FreeReportNote = note
+			s.Store.UpsertUser(u)
+			s.Log.Info("free report blocked", "user", u.Username, "reason", note)
+			http.Redirect(w, r, next, http.StatusSeeOther)
+			return
+		}
+		go func(id, tz string) {
+			loc, _ := time.LoadLocation(tz)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			if _, err := s.Runner.Run(ctx, id, window.Signup(time.Now(), loc)); err != nil {
+				s.Log.Error("signup report failed", "user", id, "err", err)
+			}
+		}(u.ID, u.Timezone)
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+// freeReportBlocked returns a reason when a free report should not be made.
+// Each one costs up to ~$0.37, so new/throwaway accounts and signup floods are capped.
+func (s *Server) freeReportBlocked(acct model.Account) string {
+	if s.Cfg.MinAccountAgeDays > 0 && !acct.CreatedAt.IsZero() &&
+		time.Since(acct.CreatedAt) < time.Duration(s.Cfg.MinAccountAgeDays)*24*time.Hour {
+		return fmt.Sprintf("Free reports need an X account at least %d days old. Pick a plan to get your report now.", s.Cfg.MinAccountAgeDays)
+	}
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	if s.Cfg.MaxFreeReportsPerDay > 0 && s.Store.CountSignupReportsSince(today) >= s.Cfg.MaxFreeReportsPerDay {
+		return "We've hit today's limit for free reports. Check back tomorrow, or pick a plan to get your report now."
+	}
+	return ""
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// ---------- dashboard ----------
+
+func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u model.User) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	u.Email = strings.TrimSpace(r.FormValue("email"))
+	u.Niche = strings.TrimSpace(r.FormValue("niche"))
+	if len(u.Niche) > 60 {
+		u.Niche = u.Niche[:60]
+	}
+	if tz := strings.TrimSpace(r.FormValue("timezone")); tz != "" {
+		if _, err := time.LoadLocation(tz); err == nil {
+			u.Timezone = tz
+		}
+	}
+	if err := s.Store.UpsertUser(u); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/app", http.StatusSeeOther)
+}
+
+// ---------- reports ----------
+
+func (s *Server) viewReport(w http.ResponseWriter, r *http.Request) {
+	rep, ok, err := s.Store.GetReport(r.PathValue("id"))
+	if err != nil || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if !rep.Shared {
+		u, ok := s.currentUser(r)
+		if !ok || !s.canSeeReports(u, rep.UserID) {
+			http.NotFound(w, r) // don't reveal that a private report exists
+			return
+		}
+	}
+	html, err := report.Render(rep, s.Cfg.BaseURL)
+	if err != nil {
+		s.Log.Error("render report", "id", rep.ID, "err", err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(html)
+}
+
+func (s *Server) toggleShare(w http.ResponseWriter, r *http.Request, u model.User) {
+	rep, ok, err := s.Store.GetReport(r.PathValue("id"))
+	if err != nil || !ok || !s.canSeeReports(u, rep.UserID) {
+		http.NotFound(w, r)
+		return
+	}
+	rep.Shared = !rep.Shared
+	if err := s.Store.SaveReport(rep); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/r/"+rep.ID, http.StatusSeeOther)
+}
+
+// ---------- admin (testing before billing exists) ----------
+
+// POST /admin/run?user=<x user id>&window=weekly|signup
+func (s *Server) adminRun(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("user")
+	u, ok, err := s.Store.GetUser(id)
+	if err != nil || !ok {
+		http.Error(w, "user not found", http.StatusNotFound)
+		return
+	}
+	loc, err := time.LoadLocation(u.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	win := window.Weekly(time.Now(), loc)
+	if r.URL.Query().Get("window") == "signup" {
+		win = window.Signup(time.Now(), loc)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+	defer cancel()
+	rep, err := s.Runner.Run(ctx, u.ID, win)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	fmt.Fprintf(w, "%s/r/%s\nx_reads=%d x_cost_usd=%.4f insights=%s dropped=%d\n",
+		s.Cfg.BaseURL, rep.ID, rep.XPostReads, rep.XCostUSD, rep.Insights.Source, rep.Insights.Dropped)
+}
+
+// POST /admin/plan?user=<id>&plan=starter|creator|pro|agency|free
+func (s *Server) adminPlan(w http.ResponseWriter, r *http.Request) {
+	u, ok, err := s.Store.GetUser(r.URL.Query().Get("user"))
+	if err != nil || !ok {
+		http.Error(w, "user not found", http.StatusNotFound)
+		return
+	}
+	switch p := r.URL.Query().Get("plan"); p {
+	case "free", "starter", "creator", "pro", "agency":
+		u.Plan = p
+	default:
+		http.Error(w, "bad plan", http.StatusBadRequest)
+		return
+	}
+	if err := s.Store.UpsertUser(u); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	fmt.Fprintf(w, "@%s is now on %s\n", u.Username, u.Plan)
+}

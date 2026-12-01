@@ -1,0 +1,105 @@
+// Package plans defines what each plan includes and the hard limits that keep
+// every plan profitable even for a user who maxes out everything.
+//
+// Worst-case monthly cost per user (X API at $0.005/post read, up to 3 Grok
+// calls per report, 4.33 reports/month), against worst-case net revenue after
+// payment fees and sales tax (see docs/pricing.md):
+//
+//	Starter  $1.60/mo   ($7  -> ~$5.01 net, 68% margin)
+//	Creator  $5.72/mo   ($12 -> ~$8.88 net, 36% margin)
+//	Pro      $11.99/mo  ($24 -> ~$18.16 net, 34% margin)
+//	Agency   $22.10/mo  ($49 -> ~$37.49 net, 41% margin; 5 accounts at $4.42 each)
+//
+// If X or xAI raise prices, lower these caps or raise prices, then re-run the
+// margin check before changing anything here.
+package plans
+
+import (
+	"time"
+
+	"amplifly/internal/model"
+)
+
+type Limits struct {
+	Name           string
+	WeeklyReports  bool
+	OriginalCap    int // max original posts analysed per report
+	ReplyCap       int // max replies analysed per report
+	MaxPostReads   int // hard stop on billable (unique) X post reads per report: caps + 10 slack for thread parts
+	NicheTrends    bool
+	Ideas          int
+	Competitors    int  // accounts tracked (not built yet)
+	MidWeekCheck   bool // Tuesday mini report (not built yet)
+	HistoryMonths  int  // 0 = unlimited
+	WeekOverWeek   bool
+	FullReplyStats bool
+	Accounts       int // X accounts on one subscription (0 or 1 = just your own)
+}
+
+var All = map[string]Limits{
+	"free": {Name: "Free", WeeklyReports: false, OriginalCap: 30, ReplyCap: 30, MaxPostReads: 70,
+		Ideas: 3, HistoryMonths: 1},
+	"starter": {Name: "Starter", WeeklyReports: true, OriginalCap: 30, ReplyCap: 30, MaxPostReads: 70,
+		Ideas: 5, HistoryMonths: 3, WeekOverWeek: true},
+	"creator": {Name: "Creator", WeeklyReports: true, OriginalCap: 50, ReplyCap: 150, MaxPostReads: 210,
+		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true},
+	"pro": {Name: "Pro", WeeklyReports: true, OriginalCap: 80, ReplyCap: 300, MaxPostReads: 390,
+		NicheTrends: true, Ideas: 5, Competitors: 3, MidWeekCheck: true, HistoryMonths: 0,
+		WeekOverWeek: true, FullReplyStats: true},
+	// Agency: one bill, up to 5 X accounts (your own + 4 clients), each with a
+	// weekly report. Per-account caps sit a little below Creator so 5 maxed-out
+	// accounts still leave a healthy margin.
+	"agency": {Name: "Agency", WeeklyReports: true, OriginalCap: 40, ReplyCap: 100, MaxPostReads: 150,
+		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 5},
+}
+
+// Get returns the limits for a plan; unknown plans get Free limits.
+func Get(plan string) Limits {
+	if l, ok := All[plan]; ok {
+		return l
+	}
+	return All["free"]
+}
+
+// Effective returns the plan a user has right now: a cancelled plan stays
+// active until PlanEndsAt, then falls back to free.
+func Effective(u model.User, now time.Time) string {
+	if u.Plan == "" {
+		return "free"
+	}
+	if !u.PlanEndsAt.IsZero() && !now.Before(u.PlanEndsAt) {
+		return "free"
+	}
+	return u.Plan
+}
+
+// ForAccount returns the plan for an X account. An account added by an Agency
+// customer gets the owner's plan while the owner is on a multi-account plan,
+// and free otherwise. owner may be nil if it could not be found.
+func ForAccount(u model.User, owner *model.User, now time.Time) string {
+	if u.OwnerID == "" {
+		return Effective(u, now)
+	}
+	if owner == nil {
+		return "free"
+	}
+	if p := Effective(*owner, now); Get(p).Accounts > 1 {
+		return p
+	}
+	return "free"
+}
+
+// Order lists the individual paid plans for pricing pages (Agency is shown separately).
+var Order = []string{"starter", "creator", "pro"}
+
+// Paid lists every plan that can be bought.
+var Paid = []string{"starter", "creator", "pro", "agency"}
+
+// PriceUSD is the monthly / yearly price shown on the site. Keep in sync with
+// the Dodo products and docs/pricing.md.
+var PriceUSD = map[string][2]int{
+	"starter": {7, 70},
+	"creator": {12, 120},
+	"pro":     {24, 240},
+	"agency":  {49, 490},
+}
