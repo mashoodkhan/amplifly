@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // timezones work even in minimal containers
@@ -52,8 +53,14 @@ func main() {
 	var g *grok.Client
 	if cfg.GrokAPIKey != "" {
 		g = grok.New(cfg.GrokAPIKey, cfg.GrokModel)
+		g.BaseURL = cfg.GrokBaseURL
+		if !strings.Contains(cfg.GrokBaseURL, "api.x.ai") && cfg.GrokNicheScan {
+			cfg.GrokNicheScan = false // X Search is an xAI-only tool
+			log.Warn("niche scan turned off: it needs xAI (LLM_BASE_URL is not api.x.ai)")
+		}
+		log.Info("AI writer", "base_url", cfg.GrokBaseURL, "model", cfg.GrokModel)
 	} else {
-		log.Warn("XAI_API_KEY not set: insights will use the rule-based writer")
+		log.Warn("no AI API key set: insights will use the rule-based writer")
 	}
 	var mailer *email.Resend
 	if cfg.ResendAPIKey != "" {

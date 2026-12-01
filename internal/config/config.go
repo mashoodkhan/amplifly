@@ -16,8 +16,10 @@ type Config struct {
 	XClientSecret string // empty for public clients
 	XRedirectURL  string
 
+	// AI writer: xAI Grok by default, or any OpenAI-compatible API via LLM_*.
 	GrokAPIKey     string
 	GrokModel      string
+	GrokBaseURL    string
 	GrokNicheScan  bool // enable Grok X Search niche scan (costs per post fetched)
 	GrokMaxRetries int
 
@@ -86,8 +88,9 @@ func Load() Config {
 		XClientID:            os.Getenv("X_CLIENT_ID"),
 		XClientSecret:        os.Getenv("X_CLIENT_SECRET"),
 		XRedirectURL:         env("X_REDIRECT_URL", "http://localhost:8080/auth/x/callback"),
-		GrokAPIKey:           os.Getenv("XAI_API_KEY"),
-		GrokModel:            env("GROK_MODEL", ""),
+		GrokAPIKey:           env("LLM_API_KEY", os.Getenv("XAI_API_KEY")),
+		GrokModel:            env("LLM_MODEL", os.Getenv("GROK_MODEL")),
+		GrokBaseURL:          env("LLM_BASE_URL", "https://api.x.ai/v1"),
 		GrokNicheScan:        env("GROK_NICHE_SCAN", "false") == "true",
 		GrokMaxRetries:       envInt("GROK_MAX_RETRIES", 2),
 		ResendAPIKey:         os.Getenv("RESEND_API_KEY"),
@@ -149,7 +152,7 @@ func (c Config) Validate() error {
 		return fmt.Errorf("missing required env vars: %v", missing)
 	}
 	if c.GrokAPIKey != "" && c.GrokModel == "" {
-		return fmt.Errorf("GROK_MODEL must be set when XAI_API_KEY is set (check docs.x.ai for current model names)")
+		return fmt.Errorf("set GROK_MODEL (or LLM_MODEL) when an AI API key is set (check your provider's docs for model names)")
 	}
 	return nil
 }
