@@ -35,8 +35,21 @@
   .sub-line { color:var(--sub); font-size:13px; margin-top:10px; }
 
   h2 { font-size:18px; margin:0 0 12px; letter-spacing:-.01em; }
+  /* section headers */
+  section { margin-bottom:0; padding:26px 0; border-top:1px solid var(--line); }
+  .hero + section { border-top:0; padding-top:4px; }
+  .sh { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .sh h2 { margin:0; font-size:19px; }
+  .sh p { margin:1px 0 0; color:var(--sub); font-size:13px; }
+  .ic { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; flex:none; }
+  .c-sky { background:#E6F4FE; color:#1D9BF0; }
+  .c-green { background:#E3F6EE; color:#0E9F6E; }
+  .c-amber { background:#FFF2D6; color:#B86E00; }
+  .c-rose { background:#FDECEE; color:#E5484D; }
+  .c-violet { background:#EFEAFE; color:#6E56CF; }
+  .c-ink { background:#EEF0F2; color:#0F1419; }
+
   h2 small { font-weight:400; color:var(--sub); font-size:13px; margin-left:6px; }
-  section { margin-bottom:26px; }
 
   /* do / stop */
   .plan { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -98,7 +111,7 @@
     body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .wrap { max-width:none; padding:0; }
     .toolbar { display:none; }
-    .best, .plan, .kpis, .facts, .signals, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
+    .best, .plan, .kpis, .facts, .signals, .sh, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
     a { text-decoration:none; }
   }
 </style>
@@ -127,7 +140,7 @@
 </div>
 
 <section>
-  <h2>What your analytics won't tell you <small>your week, as ratios</small></h2>
+  <div class="sh"><span class="ic c-sky"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5 16 16"/><path d="M8.5 11h5M11 8.5v5"/></svg></span><div><h2>What your analytics won't tell you</h2><p>Your week as ratios, so you can compare week to week</p></div></div>
   <div class="signals">
     <div class="sig"><b>{{dec .G.TopSharePct}}%</b><span>of your post reach came from your single best post.{{if gt .G.TopSharePct 40.0}} One hit carried the week.{{else}} Reach was spread across posts.{{end}}</span></div>
     <div class="sig"><b>{{dec .G.SavesPer1k}}</b><span>saves per 1k views. Saves mean people want to come back to it.</span></div>
@@ -140,7 +153,7 @@
 
 {{if or .R.Insights.Do .R.Insights.Dont}}
 <section>
-  <h2>Next week</h2>
+  <div class="sh"><span class="ic c-green"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span><div><h2>Next week</h2><p>What to keep doing and what to change</p></div></div>
   <div class="plan">
     <div class="do"><h3>Do more of this</h3><ul>{{range $i, $x := .R.Insights.Do}}{{if lt $i 3}}<li>{{$x}}</li>{{end}}{{end}}</ul></div>
     <div class="stop"><h3>Stop or change</h3><ul>{{range $i, $x := .R.Insights.Dont}}{{if lt $i 2}}<li>{{$x}}</li>{{end}}{{else}}<li>Nothing stood out this week.</li>{{end}}</ul></div>
@@ -150,7 +163,7 @@
 
 {{if .S.Top}}
 <section>
-  <h2>What worked</h2>
+  <div class="sh"><span class="ic c-amber"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a2.5 2.5 0 0 0 3 4M16 6h3a2.5 2.5 0 0 1-3 4"/><path d="M12 13v4M9 20h6M10 17h4"/></svg></span><div><h2>What worked</h2><p>Your best posts this week, and your weakest</p></div></div>
   {{with index .S.Top 0}}
   <div class="best">
     <div class="meta"><span>Best post · {{.Posted}} <span class="pill">{{.Format}}</span>{{if ne .Kind "post"}} <span class="pill">{{.Kind}}</span>{{end}}</span><a href="{{.URL}}">View post</a></div>
@@ -171,7 +184,7 @@
 {{end}}
 
 <section>
-  <h2>Your week at a glance <small>impressions per day</small></h2>
+  <div class="sh"><span class="ic c-sky"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span><div><h2>Your week at a glance</h2><p>Impressions per day, plus what worked best</p></div></div>
   {{.DailyChart}}
   <div class="facts">
     <div class="fact"><b>{{with .BestFormat}}{{fmtName .Name}}{{else}}Not enough yet{{end}}</b>{{with .BestFormat}}best format, {{compact .AvgImpressions}} avg{{if $.WorstFmt}} vs {{compact $.WorstFmt.AvgImpressions}} for {{fmtName $.WorstFmt.Name}}{{end}}{{else}}best format (needs 3+ posts each){{end}}</div>
@@ -182,7 +195,7 @@
 </section>
 
 <section>
-  <h2>Tone check</h2>
+  <div class="sh"><span class="ic c-rose"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z"/><path d="M9 11h6M9 14h4"/></svg></span><div><h2>Tone check</h2><p>Generic, repeated or AI-sounding patterns</p></div></div>
   <div class="tone"><div class="score {{.ScoreClass}}">{{.R.Tone.Score}}</div>
     <div style="font-size:14px">{{.R.Tone.Flagged}} of {{.R.Tone.Checked}} posts and replies had a flag{{if .R.Tone.GenericReplies}}, including {{.R.Tone.GenericReplies}} generic {{plural .R.Tone.GenericReplies "reply" "replies"}}{{end}}.</div></div>
   {{range $i, $f := .R.Tone.Examples}}{{if lt $i 2}}<div class="flag">“{{short $f.Text 120}}”<span>{{$f.Reason}}</span></div>{{end}}{{end}}
@@ -190,14 +203,14 @@
 
 {{if .R.Insights.Ideas}}
 <section>
-  <h2>Ideas to post</h2>
+  <div class="sh"><span class="ic c-violet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span><div><h2>Ideas to post</h2><p>Written for your account from this week's winners</p></div></div>
   {{range $i, $x := .R.Insights.Ideas}}{{if lt $i 3}}<div class="idea"><b>{{$x.Hook}}</b><span><span class="pill">{{$x.Format}}</span> {{$x.Why}}</span></div>{{end}}{{end}}
 </section>
 {{end}}
 
 {{if .R.Competitors}}
 <section>
-  <h2>How you compare <small>original posts, public numbers</small></h2>
+  <div class="sh"><span class="ic c-ink"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M11 20c0-3 2.2-5 5-5s5 2 5 5"/></svg></span><div><h2>How you compare</h2><p>Original posts this week, public numbers</p></div></div>
   <table>
     <tr><th>Account</th><th class="n">Posts</th><th class="n">Avg impressions</th><th class="n">Engagement</th></tr>
     <tr><td><b>You</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n">{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td></tr>
@@ -210,7 +223,7 @@
 
 {{if .R.Insights.NicheTrends}}
 <section>
-  <h2>Working in your niche <small>trends, not exact numbers</small></h2>
+  <div class="sh"><span class="ic c-green"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Working in your niche</h2><p>Trends, not exact numbers</p></div></div>
   <ul class="trends">{{range .R.Insights.NicheTrends}}<li>{{.}}</li>{{end}}</ul>
 </section>
 {{end}}
