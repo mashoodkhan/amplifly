@@ -113,6 +113,7 @@ type Stats struct {
 	BestHours       *Bucket       `json:"best_hours,omitempty"`
 	Days            []DayPoint    `json:"days"`
 	ReplyTargets    []ReplyTarget `json:"reply_targets"`
+	Signals         Signals       `json:"signals"`
 	RepliesCapped   bool          `json:"replies_capped"`
 	OriginalsCapped bool          `json:"originals_capped"`
 	Notes           []string      `json:"notes"`
@@ -239,6 +240,7 @@ func Compute(in Input) Stats {
 	s.Hours, s.BestHours = hourBuckets(originals, loc)
 	s.Days = days(in.Window, originals, replies, loc)
 	s.ReplyTargets = replyTargets(replies)
+	s.Signals = computeSignals(originals, replies, *sum, s.Days)
 	s.Notes = notes(s)
 	return s
 }

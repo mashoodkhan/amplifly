@@ -31,6 +31,7 @@
   .kpi .value { font-family:var(--display); font-size:28px; line-height:1.1; }
   .delta { font-size:12px; font-weight:700; }
   .delta.up { color:var(--up); } .delta.down { color:var(--down); } .delta.flat { color:var(--sub); }
+  .cap { display:block; color:var(--sub); font-size:12px; line-height:1.35; }
   .sub-line { color:var(--sub); font-size:13px; margin-top:10px; }
 
   h2 { font-size:18px; margin:0 0 12px; letter-spacing:-.01em; }
@@ -65,6 +66,11 @@
   .fact { background:var(--fog); border-radius:12px; padding:11px 12px; font-size:13px; color:var(--sub); }
   .fact b { display:block; color:var(--ink); font-size:15px; margin-bottom:1px; }
 
+  /* signals */
+  .signals { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .sig { border:1.5px solid var(--line); border-radius:12px; padding:12px 13px; font-size:13px; color:var(--sub); line-height:1.45; }
+  .sig b { display:block; font-family:var(--display); font-weight:400; font-size:30px; line-height:1.1; color:var(--ink); margin-bottom:3px; }
+
   /* tone */
   .tone { display:flex; gap:16px; align-items:center; }
   .score { font-family:var(--display); font-size:46px; line-height:1; min-width:64px; }
@@ -84,7 +90,7 @@
   footer { color:var(--sub); font-size:12px; text-align:center; margin-top:30px; line-height:1.6; }
 
   @media (max-width:600px) {
-    .kpis { grid-template-columns:1fr 1fr; } .plan, .facts { grid-template-columns:1fr; }
+    .kpis, .signals { grid-template-columns:1fr 1fr; } .plan, .facts { grid-template-columns:1fr; }
     .headline { font-size:19px; }
   }
   @media print {
@@ -92,7 +98,7 @@
     body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .wrap { max-width:none; padding:0; }
     .toolbar { display:none; }
-    .best, .plan, .kpis, .facts, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
+    .best, .plan, .kpis, .facts, .signals, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
     a { text-decoration:none; }
   }
 </style>
@@ -112,13 +118,25 @@
   {{with .R.Insights.Headline}}<p class="headline">{{.}}</p>{{end}}
   <div class="kpis">
     <div class="kpi"><div class="label">Impressions</div><div class="value">{{compact .S.Summary.Impressions}}</div>{{delta .S.Deltas "impressions"}}</div>
-    <div class="kpi"><div class="label">Engagement</div><div class="value">{{pct .S.Summary.EngagementRatePct}}</div>{{delta .S.Deltas "engagement_rate_pct"}}</div>
-    <div class="kpi"><div class="label">Profile clicks</div><div class="value">{{compact .S.Summary.ProfileClicks}}</div>{{delta .S.Deltas "profile_clicks"}}</div>
-    <div class="kpi"><div class="label">Followers</div><div class="value">{{compact .S.Summary.Followers}}</div>
-      {{if .HasFDelta}}<span class="delta {{if gt .FDelta 0}}up{{else if lt .FDelta 0}}down{{else}}flat{{end}}">{{if gt .FDelta 0}}+{{end}}{{int .FDelta}} this week</span>{{end}}</div>
+    <div class="kpi"><div class="label">Hit rate</div><div class="value">{{dec .G.HitRatePct}}%</div><span class="cap">{{.G.HitPosts}} of {{.S.Summary.Originals}} posts beat your average</span></div>
+    <div class="kpi"><div class="label">Profile pull</div><div class="value">{{dec .G.PullPer1k}}</div><span class="cap">profile clicks per 1k views</span></div>
+    {{if .G.HasFollows}}<div class="kpi"><div class="label">Follow rate</div><div class="value">{{dec .G.FollowsPer10}}</div><span class="cap">new followers per 10k views</span></div>
+    {{else}}<div class="kpi"><div class="label">Active days</div><div class="value">{{.G.ActiveDays}}/{{.G.WindowDays}}</div><span class="cap">days you showed up</span></div>{{end}}
   </div>
   <div class="sub-line">{{.S.Summary.Originals}} {{plural .S.Summary.Originals "post" "posts"}} and {{.S.Summary.Replies}} {{plural .S.Summary.Replies "reply" "replies"}} this week{{if .S.Summary.ThreadParts}}, plus {{.S.Summary.ThreadParts}} thread {{plural .S.Summary.ThreadParts "part" "parts"}}{{end}}.</div>
 </div>
+
+<section>
+  <h2>What your analytics won't tell you <small>your week, as ratios</small></h2>
+  <div class="signals">
+    <div class="sig"><b>{{dec .G.TopSharePct}}%</b><span>of your post reach came from your single best post.{{if gt .G.TopSharePct 40.0}} One hit carried the week.{{else}} Reach was spread across posts.{{end}}</span></div>
+    <div class="sig"><b>{{dec .G.SavesPer1k}}</b><span>saves per 1k views. Saves mean people want to come back to it.</span></div>
+    <div class="sig"><b>{{dec .G.SharesPer1k}}</b><span>reposts and quotes per 1k views. That's how often you get passed on.</span></div>
+    <div class="sig"><b>{{dec .G.TalksPer1k}}</b><span>replies you got per 1k views. Higher means your posts start conversations.</span></div>
+    {{if and .S.Summary.Replies .S.Summary.Originals}}<div class="sig"><b>{{dec .G.RepliesPerPost}}</b><span>replies to match one post's reach. But replies pull {{dec .G.ReplyPull1k}} profile clicks per 1k views vs {{dec .G.PostPull1k}} for posts.</span></div>{{end}}
+    {{if .G.HasFollows}}<div class="sig"><b>{{.G.ActiveDays}}/{{.G.WindowDays}}</b><span>days you posted or replied this week.</span></div>{{end}}
+  </div>
+</section>
 
 {{if or .R.Insights.Do .R.Insights.Dont}}
 <section>

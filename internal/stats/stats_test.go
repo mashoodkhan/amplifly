@@ -106,3 +106,38 @@ func TestComputeMidweek(t *testing.T) {
 		t.Fatalf("empty: %+v", n)
 	}
 }
+
+func TestSignals(t *testing.T) {
+	loc := time.UTC
+	w := model.Window{Start: time.Date(2026, 11, 19, 0, 0, 0, 0, loc), End: time.Date(2026, 11, 26, 0, 0, 0, 0, loc)}
+	at := func(d int) time.Time { return w.Start.AddDate(0, 0, d).Add(10 * time.Hour) }
+	posts := []model.Post{
+		{ID: "a", Kind: model.KindPost, CreatedAt: at(0), Impressions: 6000, Bookmarks: 30, Reposts: 10, Quotes: 2, Replies: 12, ProfileClicks: 60, HasPrivateMetrics: true},
+		{ID: "b", Kind: model.KindPost, CreatedAt: at(1), Impressions: 2000, Bookmarks: 2, Replies: 4, ProfileClicks: 6, HasPrivateMetrics: true},
+		{ID: "c", Kind: model.KindPost, CreatedAt: at(1), Impressions: 2000, ProfileClicks: 4, HasPrivateMetrics: true},
+		{ID: "r1", Kind: model.KindReply, CreatedAt: at(3), Impressions: 500, ProfileClicks: 10, InReplyToUserID: "9", HasPrivateMetrics: true},
+		{ID: "r2", Kind: model.KindReply, CreatedAt: at(3), Impressions: 300, ProfileClicks: 2, InReplyToUserID: "9", HasPrivateMetrics: true},
+	}
+	prev := &Summary{Followers: 1000}
+	st := Compute(Input{Posts: posts, Account: model.Account{Username: "me", Followers: 1054}, Window: w, Loc: loc, Prev: prev})
+	g := st.Signals
+	// average original = 10000/3 = 3333: only "a" beats it
+	if g.HitPosts != 1 || g.HitRatePct != 33.3 || g.TopSharePct != 60 {
+		t.Fatalf("hit/top: %+v", g)
+	}
+	if g.SavesPer1k != 3.2 || g.SharesPer1k != 1.2 || g.TalksPer1k != 1.6 { // 32, 12, 16 per 10k originals impressions
+		t.Fatalf("rates: %+v", g)
+	}
+	if g.PostPull1k != 7 || g.ReplyPull1k != 15 || g.PullPer1k != 7.6 { // 70/10000, 12/800, 82/10800
+		t.Fatalf("pull: %+v", g)
+	}
+	if !g.HasFollows || g.FollowsPer10 != 50 { // 54 / 10800 * 10000
+		t.Fatalf("follows: %+v", g)
+	}
+	if g.AvgPerReply != 400 || g.RepliesPerPost != 8.3 { // 3333 / 400
+		t.Fatalf("replies: %+v", g)
+	}
+	if g.ActiveDays != 3 || g.WindowDays != 7 {
+		t.Fatalf("days: %+v", g)
+	}
+}

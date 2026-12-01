@@ -295,7 +295,7 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 <div class="w"><section class="inside">
   <div class="intro"><h2>A report you can actually act on.</h2><p class="lede sub">No dashboards to dig through. Every Friday you get the few things that matter, in plain words, with the numbers to back them up.</p></div>
   <div class="rows">
-    <div class="rowi"><h3>Your real numbers</h3><p>Impressions, engagement, profile clicks and followers, compared with last week.</p><span class="proof"><span class="up">▲ 46%</span> vs last week</span></div>
+    <div class="rowi"><h3>Numbers your analytics won't show</h3><p>Your hit rate, how save-worthy and shareable your posts are, and how many replies it takes to match one post.</p><span class="proof">41.7% hit rate</span></div>
     <div class="rowi"><h3>Why your best posts worked</h3><p>Your top and bottom posts side by side, with the reason each one landed or didn't.</p><span class="proof">48,210 impressions</span></div>
     <div class="rowi"><h3>What format and time work for you</h3><p>Images or text, threads or single posts, mornings or nights, based on your own results.</p><span class="proof">Images: 32.9k avg</span></div>
     <div class="rowi"><h3>Which replies bring people back</h3><p>See which accounts your replies actually pull profile clicks from, and which waste your time.</p><span class="proof">157 profile clicks</span></div>

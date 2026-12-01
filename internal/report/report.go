@@ -94,6 +94,10 @@ var funcs = template.FuncMap{
 		return string(r[:n]) + "…"
 	},
 	"add": func(a, b int) int { return a + b },
+	// dec formats a rate with at most one decimal: 3.0 -> "3", 3.24 -> "3.2"
+	"dec": func(f float64) string {
+		return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.1f", f), "0"), ".")
+	},
 }
 
 var page = template.Must(template.New("report").Funcs(funcs).Parse(pageHTML))
@@ -120,6 +124,7 @@ func deltaBadge(ds []stats.Delta, metric string) template.HTML {
 type view struct {
 	R          *Report
 	S          stats.Stats
+	G          stats.Signals
 	DailyChart template.HTML
 	BestFormat *stats.Group        // best format with enough posts to compare, if any
 	WorstFmt   *stats.Group        // weakest format with enough posts, if different
@@ -137,7 +142,7 @@ func Render(r *Report, baseURL string) ([]byte, error) {
 		return renderMidweek(r, baseURL)
 	}
 	s := r.Stats
-	v := view{R: r, S: s, BaseURL: baseURL, CompCap: plans.CompetitorPostCap}
+	v := view{R: r, S: s, G: s.Signals, BaseURL: baseURL, CompCap: plans.CompetitorPostCap}
 	if d := s.Summary.FollowersDelta; d != nil {
 		v.FDelta, v.HasFDelta = *d, true
 	}
