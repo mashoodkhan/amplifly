@@ -58,6 +58,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /favicon.svg", serveAsset(iconSVG, "image/svg+xml"))
 	mux.HandleFunc("GET /favicon.ico", serveAsset(iconSVG, "image/svg+xml"))
 	mux.HandleFunc("GET /apple-touch-icon.png", serveAsset(touchIcon, "image/png"))
+	mux.HandleFunc("GET /fonts/anton.woff", serveAsset(fontAnton, "font/woff"))
+	mux.HandleFunc("GET /fonts/dmsans.woff", serveAsset(fontDMSans, "font/woff"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /sample", s.sampleReport)
 	mux.HandleFunc("GET /check", s.check)

@@ -1,0 +1,286 @@
+package web
+
+import "html/template"
+
+// Site look: "the Friday drop". A highlighter-yellow hero with a tall poster
+// headline (Anton) next to a stack of weekly report cards, quiet DM Sans body
+// text everywhere else. Yellow is the brand's one loud thing; ink and white do
+// the rest. Fonts are self-hosted (internal/web/assets/fonts, OFL).
+
+const baseCSS = `
+@font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--ink:#15171C;--paper:#FFFFFF;--hi:#FFE14D;--fog:#F0F1F3;--sky:#1D9BF0;--up:#0E9F6E;--down:#E5484D;--sub:#5B616E;--line:#E3E5E9;
+--display:"Anton","Arial Narrow",Impact,sans-serif;--body:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--text:var(--ink);--good:var(--up);--bad:var(--down);--accent:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 var(--body);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px}
+a:hover{text-decoration-color:var(--sky)}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.w{max-width:1120px;margin:0 auto;padding:0 24px}
+.page{padding-bottom:40px}
+
+/* top bar */
+.top nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em;text-decoration:none}
+.navlinks{display:flex;align-items:center;gap:22px;font-size:15px;font-weight:600}
+.navlinks a{text-decoration:none}.navlinks a:hover{text-decoration:underline}
+.home .top{background:var(--hi)}
+
+/* type */
+h1,h2{font-family:var(--display);font-weight:400;letter-spacing:.003em;margin:0}
+h1{font-size:clamp(58px,8.6vw,118px);line-height:.92}
+h2{font-size:clamp(38px,4.8vw,60px);line-height:.98;margin-bottom:14px}
+h3{font-size:19px;line-height:1.3;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--sub)}
+.lede{font-size:clamp(18px,1.6vw,21px);line-height:1.5;max-width:34em}
+.small{font-size:14px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:var(--ink);color:#fff;padding:13px 22px;border-radius:10px;
+border:2px solid var(--ink);cursor:pointer;font:inherit;font-size:16px;font-weight:700;text-decoration:none;transition:transform .12s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn:active{transform:translateY(0)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.small{padding:7px 14px;font-size:14px;border-radius:8px}
+
+/* shared blocks (dashboard, legal, checker) */
+section{padding:40px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px}
+.grid{display:grid;gap:16px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.price{font-family:var(--display);font-size:46px;line-height:1;font-weight:400}.price small{font-family:var(--body);font-size:15px;color:var(--sub);margin-left:4px}
+ul.ticks{list-style:none;padding:0;margin:16px 0}ul.ticks li{padding:5px 0 5px 26px;position:relative;font-size:15px;line-height:1.45}
+ul.ticks li:before{content:"✓";position:absolute;left:2px;font-weight:800}
+ul.ticks li.no{color:var(--sub)}ul.ticks li.no:before{content:"–"}
+.pop{background:var(--hi);border-color:var(--ink)}
+.tag{display:inline-block;font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:6px;padding:3px 9px;margin-bottom:10px}
+.notice{background:#FFF8CC;border:1px solid #F1D54A;padding:12px 16px;border-radius:10px;margin:14px 0}
+.legal{max-width:720px}.legal h1{font-size:clamp(44px,6vw,72px);margin:10px 0 6px}.legal h2{font-family:var(--body);font-weight:700;font-size:21px;letter-spacing:-.01em;margin:30px 0 8px;line-height:1.3}
+.legal p,.legal li{color:#2B2F38}
+input,select{width:100%;padding:11px 13px;border:1.5px solid #C9CDD4;border-radius:10px;font:inherit;background:#fff}
+input:focus{border-color:var(--ink);outline:none}
+label{display:block;font-size:14px;color:var(--sub);margin:14px 0 5px}
+
+/* footer */
+footer.site{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--sub);font-size:14px}
+footer.site nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:10px}
+footer.site a{text-decoration:none}footer.site a:hover{text-decoration:underline}
+
+@media(max-width:860px){.g3,.g4{grid-template-columns:1fr}.navlinks .opt{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+`
+
+const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}{{.Product}}: weekly growth reports for creators and brands{{end}}</title>
+<meta name="description" content="Every Friday, a report on what worked in your posts and replies, what didn't, and what to post next. For creators, brands and agencies.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/anton.woff" as="font" type="font/woff" crossorigin>
+<style>` + baseCSS + `</style></head><body class="{{.BodyClass}}">
+<header class="top"><div class="w"><nav>
+<a class="logo" href="/"><img src="/favicon.svg" alt="" width="30" height="30">{{.Product}}</a>
+<div class="navlinks">{{if .User}}<a href="/check" class="opt">Check an account</a><a class="btn small" href="/app">Your reports</a>
+{{else}}<a href="/check" class="opt">Check an account</a><a href="/sample" class="opt">Sample report</a><a href="/#pricing" class="opt">Pricing</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div>
+</nav></div></header>`
+
+const layoutTop = pageHead + `<main class="w page">`
+
+const layoutBottom = `</main>
+<footer class="site"><div class="w"><nav><a href="/check">Free account checker</a><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a></nav>
+<div>© {{.Year}} {{.LegalName}}. {{.Product}} is not affiliated with X Corp. or xAI.</div></div></footer>
+<script>try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;document.querySelectorAll('a[href^="/auth/x/login"]').forEach(function(a){a.href+=(a.href.indexOf('?')<0?'?':'&')+'tz='+encodeURIComponent(tz)})}catch(e){}</script>
+</body></html>`
+
+const pricingBlock = `
+<div class="plans">
+  <div class="plan"><h3>Free</h3><div class="price">$0</div><p class="sub small">One report, to see what it can do</p>
+    <ul class="ticks"><li>Your last 7 days, fully analysed</li><li>Top posts and why they worked</li><li>Charts and tone check</li><li>{{.Free.Ideas}} post ideas</li><li class="no">Weekly reports</li></ul>
+    {{if not .User}}<a class="btn ghost" href="/auth/x/login">Get my free report</a>{{end}}</div>
+  {{range .Plans}}
+  <div class="plan{{if .Popular}} pop{{end}}">{{if .Popular}}<span class="tag">Recommended</span>{{end}}<h3>{{.Name}}</h3>
+    <div class="price">${{.Monthly}}<small>a month</small></div><p class="sub small">or ${{.Year}} a year, 2 months free</p>
+    <ul class="ticks">
+      <li>Report every Friday</li>
+      <li>Up to {{.L.OriginalCap}} posts and {{.L.ReplyCap}} replies a week</li>
+      <li>Week-over-week changes</li>
+      <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
+      <li {{if not .L.NicheTrends}}class="no"{{end}}>What's working in your niche</li>
+      <li>Tone check and {{.L.Ideas}} post ideas</li>
+      {{if .L.Competitors}}<li>Compare with {{.L.Competitors}} competitors</li>{{end}}
+      {{if .L.MidWeekCheck}}<li>Tuesday check on your week so far</li>{{end}}
+    </ul>
+    {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
+      <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
+      <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
+    {{else}}<a class="btn{{if not .Popular}} ghost{{end}}" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}
+  </div>{{end}}
+</div>
+{{with .Agency}}<div class="plan agency">
+  <div><span class="tag">For agencies and brand teams</span><h3>{{.Name}}</h3><div class="price">${{.Monthly}}<small>a month</small></div><p class="sub small">or ${{.Year}} a year</p></div>
+  <ul class="ticks"><li>Up to {{.L.Accounts}} accounts on one bill, yours and your clients'</li><li>A full report for every account, every Friday</li><li>Every report sent to you, ready to forward as a PDF</li><li>Up to {{.L.OriginalCap}} posts and {{.L.ReplyCap}} replies per account a week</li></ul>
+  <div>{{if $.User}}{{if and $.Billing (not $.User.OwnerID)}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
+      <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
+      <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
+    {{else}}<a class="btn" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}</div>
+</div>{{end}}`
+
+// Landing-only styles.
+const homeCSS = `<style>
+.hero{background:var(--hi);padding:28px 0 0;overflow:hidden}
+.hero .w{display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:end}
+.hero-copy{padding:24px 0 72px}
+.hero h1{margin-bottom:24px}
+.hero .lede{margin:0 0 30px}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.hero .fine{font-size:14px;color:#3F3A1E}
+
+/* the stack of Friday reports */
+.stack{position:relative;height:540px;align-self:stretch}
+.sheet{position:absolute;left:50%;width:min(420px,92%);background:#fff;border-radius:14px;border:1.5px solid var(--ink);padding:22px 24px;box-shadow:0 18px 40px -18px rgba(40,34,0,.45)}
+.sheet.back2{top:70px;transform:translateX(-46%) rotate(6deg);opacity:.6;height:440px}
+.sheet.back1{top:52px;transform:translateX(-52%) rotate(2.2deg);opacity:.85;height:460px}
+.sheet.front{top:30px;transform:translateX(-50%) rotate(-2.5deg);animation:drop .7s cubic-bezier(.2,.9,.25,1.15) .15s both}
+@keyframes drop{from{transform:translateX(-50%) translateY(-60px) rotate(-9deg);opacity:0}to{transform:translateX(-50%) rotate(-2.5deg);opacity:1}}
+.sheet .stub{position:absolute;bottom:18px;left:24px;font-size:13px;color:var(--sub)}
+.r-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.r-head b{display:block;font-size:15px}.r-head span{font-size:13px;color:var(--sub)}
+.r-big{font-family:var(--display);font-size:64px;line-height:1;display:flex;align-items:baseline;gap:12px}
+.r-big .mark{background:linear-gradient(transparent 58%,var(--hi) 58%,var(--hi) 92%,transparent 92%);padding:0 4px;margin-left:-4px}
+.r-big small{font-family:var(--body);font-size:15px;font-weight:700;color:var(--up)}
+.r-label{font-size:13px;color:var(--sub);margin:2px 0 16px}
+.r-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:14px}
+.r-row div{font-size:12px;color:var(--sub)}.r-row b{display:block;font-size:17px;color:var(--ink)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-bottom:6px}
+.bars i{flex:1;background:var(--sky);border-radius:3px 3px 0 0;display:block}
+.bars i.lo{background:#BFD9F2}
+.days{display:flex;gap:6px;font-size:11px;color:var(--sub);margin-bottom:14px}.days span{flex:1;text-align:center}
+.r-post{background:var(--fog);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.r-post p{margin:0 0 4px;line-height:1.4}.r-post span{color:var(--sub);font-size:12px}
+.r-do{font-size:13.5px;line-height:1.45}.r-do p{margin:0 0 6px;padding-left:18px;position:relative}
+.r-do .y:before{content:"✓";position:absolute;left:0;color:var(--up);font-weight:800}
+.r-do .n:before{content:"×";position:absolute;left:1px;color:var(--down);font-weight:800}
+
+/* what's inside */
+.inside{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;padding:96px 0 72px}
+.inside .intro{position:sticky;top:24px;align-self:start}
+.rows{border-top:2px solid var(--ink)}
+.rowi{display:grid;grid-template-columns:1fr auto;gap:8px 24px;padding:22px 0;border-bottom:1px solid var(--line)}
+.rowi p{margin:0;color:var(--sub);grid-column:1}
+.rowi h3{grid-column:1}
+.proof{grid-column:2;grid-row:1/span 2;align-self:center;font-size:14px;font-weight:700;background:var(--fog);border-radius:8px;padding:7px 11px;white-space:nowrap}
+.proof .up{color:var(--up)}
+
+/* how it works: a real sequence */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:8px 0 96px}
+.step .n{font-family:var(--display);font-size:72px;line-height:.9;display:block;margin-bottom:12px}
+.step p{margin:0;color:var(--sub)}
+
+/* accuracy */
+.truth{background:var(--ink);color:#fff;padding:96px 0}
+.truth h2{font-size:clamp(44px,6.4vw,86px);line-height:.95;max-width:12em;margin-bottom:26px}
+.truth p{color:#C4C8D0;max-width:38em;font-size:18px;margin:0}
+
+/* pricing */
+.pricing{background:var(--fog);padding:96px 0}
+.pricing .head{margin-bottom:28px}
+.pricing .head p{margin:0}.pricing .head h2{margin:0 0 8px}
+.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding-top:14px}
+.plan{position:relative;background:#fff;border-radius:14px;padding:24px;display:flex;flex-direction:column;border:1.5px solid transparent}
+.plan.pop .tag{position:absolute;top:-13px;left:22px;margin:0}
+.plan ul.ticks{flex:1}
+.plan.pop{background:var(--hi);border-color:var(--ink)}
+.plan.agency{margin-top:14px;display:grid;grid-template-columns:1fr 1.4fr auto;gap:28px;align-items:center;border-color:var(--ink)}
+.plan.agency ul.ticks{margin:0}
+
+/* questions */
+.faq{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;padding:96px 0}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+details:first-of-type{border-top:2px solid var(--ink)}
+summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:28px;font-weight:300;line-height:.8;transition:transform .2s ease}
+details[open] summary:after{transform:rotate(45deg)}
+details p{color:var(--sub);margin:10px 0 0;max-width:36em}
+
+/* last call */
+.last{background:var(--hi);padding:80px 0}
+.last .w{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+.last h2{margin:0}
+
+@media(max-width:960px){
+ .hero .w,.inside,.faq{grid-template-columns:1fr}
+ .hero-copy{padding-bottom:8px}.stack{height:500px}
+ .inside .intro{position:static}
+ .plans{grid-template-columns:1fr 1fr}
+ .plan.agency{grid-template-columns:1fr}
+ .steps{grid-template-columns:1fr;gap:22px}
+}
+@media(max-width:560px){.plans{grid-template-columns:1fr}.stack{height:640px}.sheet.back2{display:none}.r-big{font-size:52px}}
+</style>`
+
+var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS + `
+<main>
+<section class="hero"><div class="w">
+  <div class="hero-copy">
+    {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
+    <h1>Every Friday, find out what's working.</h1>
+    <p class="lede">{{.Product}} reads your posts and replies, then sends you a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
+    <div class="ctas"><a class="btn" href="/auth/x/login">Get my free report</a><a class="btn ghost" href="/sample">See a sample report</a></div>
+    <p class="fine">Starting with X, more platforms soon. Read-only: we never post anything for you.</p>
+  </div>
+  <div class="stack" aria-hidden="true">
+    <div class="sheet back2"><span class="stub">Nov 5 – Nov 11</span></div>
+    <div class="sheet back1"><span class="stub">Nov 12 – Nov 18</span></div>
+    <div class="sheet front">
+      <div class="r-head"><div><b>Your week</b><span>@sample_creator</span></div><span>Nov 19 – Nov 25</span></div>
+      <div class="r-big"><span class="mark">254.7k</span><small>▲ 46%</small></div>
+      <div class="r-label">impressions, compared with last week</div>
+      <div class="r-row"><div><b>3.8%</b>engagement</div><div><b>1,275</b>profile clicks</div><div><b>+375</b>followers</div></div>
+      <div class="bars"><i style="height:100%"></i><i style="height:59%"></i><i style="height:48%"></i><i class="lo" style="height:15%"></i><i style="height:54%"></i><i class="lo" style="height:14%"></i><i style="height:49%"></i></div>
+      <div class="days"><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span></div>
+      <div class="r-post"><p>kubernetes explained to my mom: pods = tiffin boxes, nodes = the delivery guys…</p><span>Best post: 48,210 impressions, 451 bookmarks</span></div>
+      <div class="r-do"><p class="y">Post more images. They averaged 32,873 impressions, text 12,403.</p><p class="n">Skip "great thread!" replies. 26 of them got almost no reach.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<div class="w"><section class="inside">
+  <div class="intro"><h2>A report you can actually act on.</h2><p class="lede sub">No dashboards to dig through. Every Friday you get the few things that matter, in plain words, with the numbers to back them up.</p></div>
+  <div class="rows">
+    <div class="rowi"><h3>Your real numbers</h3><p>Impressions, engagement, profile clicks and followers, compared with last week.</p><span class="proof"><span class="up">▲ 46%</span> vs last week</span></div>
+    <div class="rowi"><h3>Why your best posts worked</h3><p>Your top and bottom posts side by side, with the reason each one landed or didn't.</p><span class="proof">48,210 impressions</span></div>
+    <div class="rowi"><h3>What format and time work for you</h3><p>Images or text, threads or single posts, mornings or nights, based on your own results.</p><span class="proof">Images: 32.9k avg</span></div>
+    <div class="rowi"><h3>Which replies bring people back</h3><p>See which accounts your replies actually pull profile clicks from, and which waste your time.</p><span class="proof">157 profile clicks</span></div>
+    <div class="rowi"><h3>A tone check</h3><p>Flags generic, copy-paste or AI-sounding replies before they cost you followers.</p><span class="proof">26 generic replies</span></div>
+    <div class="rowi"><h3>What to post next week</h3><p>Clear do and stop lists, plus post ideas written for your account.</p><span class="proof">5 ideas</span></div>
+  </div>
+</section></div>
+
+<div class="w"><section class="steps" aria-label="How it works">
+  <div class="step"><span class="n">1</span><h3>Sign in</h3><p>Connect your account with read-only access. Takes ten seconds.</p></div>
+  <div class="step"><span class="n">2</span><h3>Get your first report</h3><p>A full report on your last 7 days, ready in about a minute. Free.</p></div>
+  <div class="step"><span class="n">3</span><h3>Then every Friday</h3><p>A new report lands in your inbox at 9 AM, covering Thursday to Wednesday.</p></div>
+</section></div>
+
+<section class="truth"><div class="w">
+  <h2>AI writes the advice. It never makes up a number.</h2>
+  <p>Every number comes straight from the platform and is calculated by code. AI only explains what the numbers mean, and a checker removes any sentence that mentions a number that isn't in your data.</p>
+</div></section>
+
+<section class="pricing" id="pricing"><div class="w">
+  <div class="head"><h2>Pricing</h2><p class="sub">In USD. Cancel any time.</p></div>` + pricingBlock + `
+</div></section>
+
+<div class="w"><section class="faq">
+  <div><h2>Questions</h2><p class="sub">Something else? <a href="mailto:{{.Support}}">Email us</a>.</p></div>
+  <div>
+    <details><summary>Can it post or do anything on my account?</summary><p>No. We only ask for read access to your posts and profile. We can't post, like, follow or send messages.</p></details>
+    <details><summary>Which platforms does it work with?</summary><p>X today, with more platforms on the way.</p></details>
+    <details><summary>How is this different from asking an AI chatbot?</summary><p>A chatbot gives a one-off answer from public numbers. {{.Product}} uses your private numbers like profile clicks, tracks you week over week, and checks every number before it reaches you.</p></details>
+    <details><summary>When does the report arrive?</summary><p>Fridays at 9 AM your time. It covers Thursday to Wednesday, so your newest posts have had time to settle.</p></details>
+    <details><summary>I manage several accounts. Is there a plan for that?</summary><p>Yes. Agency covers up to 5 accounts on one bill. You send each client an invite link, they approve read-only access, and their report lands in your inbox every Friday.</p></details>
+    <details><summary>Can I delete my data?</summary><p>Yes, any time from your account page. It deletes your reports and data and disconnects your account.</p></details>
+  </div>
+</section></div>
+
+<section class="last"><div class="w"><h2>Your first report is free.</h2><a class="btn" href="/auth/x/login">Get my free report</a></div></section>
+` + layoutBottom))

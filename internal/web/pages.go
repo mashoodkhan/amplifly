@@ -15,31 +15,6 @@ type linkedView struct {
 	Reports []store.ReportMeta
 }
 
-// Shared look for all site pages (the report page has its own template).
-const baseCSS = `
-:root{--text:#0f1419;--sub:#536471;--line:#eff3f4;--accent:#1d9bf0;--bg:#f7f9f9;--good:#00a36c;--bad:#e0245e}
-*{box-sizing:border-box}body{margin:0;font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
-a{color:var(--accent);text-decoration:none}.w{max-width:960px;margin:0 auto;padding:0 20px}
-nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
-.logo{font-weight:800;letter-spacing:-.02em;font-size:18px;color:var(--text)}
-.btn{display:inline-block;white-space:nowrap;background:var(--text);color:#fff;padding:11px 20px;border-radius:999px;font-weight:650;border:0;cursor:pointer;font:inherit;font-weight:650}
-.btn.ghost{background:#fff;color:var(--text);border:1px solid #cfd9de}.btn.small{padding:7px 14px;font-size:14px}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
-.sub{color:var(--sub)}h1{font-size:48px;line-height:1.05;letter-spacing:-.035em;margin:24px 0 14px}
-h2{font-size:30px;letter-spacing:-.02em;margin:0 0 10px}h3{margin:0 0 6px;font-size:18px}
-section{padding:44px 0}.grid{display:grid;gap:16px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-@media(max-width:820px){.g3,.g4{grid-template-columns:1fr}h1{font-size:36px}}
-.price{font-size:36px;font-weight:800;letter-spacing:-.03em}.price small{font-size:15px;color:var(--sub);font-weight:500}
-ul.ticks{list-style:none;padding:0;margin:14px 0}ul.ticks li{padding:4px 0 4px 24px;position:relative;font-size:15px}
-ul.ticks li:before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:700}
-ul.ticks li.no{color:var(--sub)}ul.ticks li.no:before{content:"–";color:var(--sub)}
-.pop{border:2px solid var(--text)}.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--text);color:#fff;border-radius:999px;padding:2px 10px;margin-bottom:8px}
-footer{padding:30px 0 50px;color:var(--sub);font-size:14px;border-top:1px solid var(--line);margin-top:30px}
-footer a{color:var(--sub);margin-right:16px}.legal{max-width:760px}.legal h2{font-size:22px;margin-top:28px}.legal p,.legal li{color:#2b3238}
-.notice{background:#fff4e5;border:1px solid #ffd8a8;color:#7a4a00;padding:12px 16px;border-radius:12px;margin:14px 0}
-input,select{width:100%;padding:10px 12px;border:1px solid #cfd9de;border-radius:10px;font:inherit}label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
-`
-
 type planCard struct {
 	Key, Name     string
 	Monthly, Year int
@@ -71,6 +46,7 @@ type pageData struct {
 	Notice                               string
 	Billing                              bool
 	Year                                 int
+	BodyClass                            string
 }
 
 func (s *Server) data(r *http.Request) pageData {
@@ -82,75 +58,6 @@ func (s *Server) data(r *http.Request) pageData {
 	}
 	return d
 }
-
-const layoutTop = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{block "title" .}}{{.Product}}{{end}}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><style>` + baseCSS + `</style></head><body><div class="w">
-<nav><a class="logo" href="/" style="display:flex;align-items:center;gap:8px"><img src="/favicon.svg" alt="" width="28" height="28">{{.Product}}</a><div>{{if .User}}<a class="btn small ghost" href="/app">Your reports</a>{{else}}<a class="btn small ghost" href="/check" style="margin-right:6px">Check any account</a><a class="btn small ghost" href="/sample" style="margin-right:6px">Sample report</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div></nav>`
-
-const layoutBottom = `<footer><a href="/check">Free account checker</a><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a>
-<p>© {{.Year}} {{.LegalName}}. {{.Product}} is not affiliated with X Corp. or xAI.</p></footer></div>
-<script>try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;document.querySelectorAll('a[href^="/auth/x/login"]').forEach(function(a){a.href+=(a.href.indexOf('?')<0?'?':'&')+'tz='+encodeURIComponent(tz)})}catch(e){}</script>
-</body></html>`
-
-const pricingBlock = `
-<div class="grid g4">
-  <div class="card"><h3>Free</h3><div class="price">$0</div><p class="sub">See what it can do</p>
-    <ul class="ticks"><li>One full report on your last 7 days</li><li>Top posts and why they worked</li><li>Charts and tone check</li><li>{{.Free.Ideas}} post ideas</li><li class="no">Weekly reports</li></ul>
-    {{if not .User}}<a class="btn ghost" href="/auth/x/login">Get my free report</a>{{end}}</div>
-  {{range .Plans}}
-  <div class="card {{if .Popular}}pop{{end}}">{{if .Popular}}<span class="tag">Most popular</span>{{end}}<h3>{{.Name}}</h3>
-    <div class="price">${{.Monthly}}<small>/month</small></div><p class="sub">or ${{.Year}}/year (2 months free)</p>
-    <ul class="ticks">
-      <li>Report every Friday</li>
-      <li>Up to {{.L.OriginalCap}} posts + {{.L.ReplyCap}} replies analysed a week</li>
-      <li>Week-over-week changes</li>
-      <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
-      <li {{if not .L.NicheTrends}}class="no"{{end}}>What's working in your niche</li>
-      <li>Tone check + {{.L.Ideas}} post ideas</li>
-      {{if .L.Competitors}}<li>Compare with {{.L.Competitors}} competitors every week</li>{{end}}
-      {{if .L.MidWeekCheck}}<li>Tuesday check on your week so far</li>{{end}}
-    </ul>
-    {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
-      <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
-      <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
-    {{else}}<a class="btn {{if not .Popular}}ghost{{end}}" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}
-  </div>{{end}}
-</div>
-{{with .Agency}}<div class="card" style="margin-top:16px"><div class="grid g3" style="align-items:center">
-  <div><span class="tag">For agencies and brands</span><h3>{{.Name}}</h3><div class="price">${{.Monthly}}<small>/month</small></div><p class="sub">or ${{.Year}}/year (2 months free)</p></div>
-  <ul class="ticks" style="margin:0"><li>Up to {{.L.Accounts}} X accounts on one bill</li><li>A full report for every account, every Friday</li><li>Every report emailed to you, ready to forward</li><li>Share links for each client</li><li>Up to {{.L.OriginalCap}} posts + {{.L.ReplyCap}} replies per account a week</li></ul>
-  <div>{{if $.User}}{{if and $.Billing (not $.User.OwnerID)}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
-      <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
-      <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
-    {{else}}<a class="btn" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}</div>
-</div></div>{{end}}`
-
-var landingTmpl = template.Must(template.New("landing").Parse(layoutTop + `
-<section style="padding-top:20px">{{with .Notice}}<div class="notice">{{.}}</div>{{end}}<h1>Find out what's actually<br>working on your X account.</h1>
-<p class="sub" style="font-size:20px;max-width:640px">Every Friday you get a report with your exact numbers, why your best posts worked, what to stop doing, and what to post next week.</p>
-<p><a class="btn" href="/auth/x/login">Get my free report</a> <a class="btn ghost" href="/sample">See a sample</a></p>
-<p class="sub" style="font-size:14px">Read-only access. We never post, like or follow anything for you.</p></section>
-
-<section><div class="grid g3">
-<div class="card"><h3>Exact numbers</h3><p class="sub">Impressions, engagement, profile clicks and follower change, straight from X, compared with last week.</p></div>
-<div class="card"><h3>Why it worked</h3><p class="sub">Your top and bottom posts with the reasons, plus which formats and times work for you.</p></div>
-<div class="card"><h3>Reply analysis</h3><p class="sub">See which accounts your replies actually bring people from, and which are a waste of time.</p></div>
-<div class="card"><h3>Tone check</h3><p class="sub">Flags generic, copy-paste or AI-sounding replies that hurt how you come across.</p></div>
-<div class="card"><h3>Next week's plan</h3><p class="sub">Clear do / stop lists and post ideas written for your account, not generic tips.</p></div>
-<div class="card"><h3>Every Friday</h3><p class="sub">It arrives in your inbox automatically. No dashboards to check, nothing to remember.</p></div>
-</div></section>
-
-<section><div class="card"><h2>Accuracy first</h2><p class="sub" style="max-width:720px">Every number comes straight from the X API and is calculated by code. AI only writes the explanations, and a checker removes any sentence with a number that isn't in your real data. If something can't be verified, it doesn't go in your report.</p></div></section>
-
-<section id="pricing"><h2>Pricing</h2><p class="sub">Cancel anytime. Prices in USD.</p>` + pricingBlock + `</section>
-
-<section class="legal"><h2>Questions</h2>
-<h3>Can it post or do anything on my account?</h3><p>No. We only ask X for read access to your posts and profile. We can't post, like, follow or send messages.</p>
-<h3>How is this different from asking @grok?</h3><p>Grok gives a one-off public answer from public numbers. This is private, uses your private metrics like profile clicks, tracks you week over week, and checks every number.</p>
-<h3>When does the report arrive?</h3><p>Fridays at 9 AM your time. It covers Thursday to Wednesday, so your newest posts have had time to settle.</p>
-<h3>I manage several accounts. Is there a plan for that?</h3><p>Yes. Agency covers up to 5 X accounts (yours and 4 clients) on one bill. You send each client an invite link, they approve read-only access, and their report lands in your inbox every Friday.</p>
-<h3>Can I delete my data?</h3><p>Yes, any time from your account page. It deletes your reports and data and disconnects X.</p>
-</section>` + layoutBottom))
 
 var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <section style="padding-top:10px">
@@ -189,11 +96,11 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <div class="card" style="margin:16px 0;border-color:#ffd1dc"><h3>Delete account</h3>
 <p class="sub">Deletes your reports and data, disconnects X{{if .Linked}}, removes your client accounts and their reports{{end}}{{if .Paid}}, and cancels your subscription immediately{{end}}. This can't be undone.</p>
 <form method="post" action="/app/delete"><label>Type DELETE to confirm</label><input name="confirm" autocomplete="off">
-<p><button class="btn" style="background:var(--bad)">Delete my account</button></p></form></div>
+<p><button class="btn" style="background:var(--bad);border-color:var(--bad)">Delete my account</button></p></form></div>
 </section>` + layoutBottom))
 
 var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<section class="legal">
-<h1 style="font-size:36px">Privacy Policy</h1><p class="sub">Last updated: {{.Updated}}</p>
+<h1>Privacy Policy</h1><p class="sub">Last updated: {{.Updated}}</p>
 <p>{{.Product}} ("we", "us") is operated by {{.LegalName}}, {{.Country}}. This policy explains what we collect, why, and your choices. Contact: <a href="mailto:{{.Support}}">{{.Support}}</a>.</p>
 <h2>What we collect</h2><ul>
 <li><b>From X, with your permission (read-only):</b> your X user ID, username, display name, follower and following counts, account creation date, and your posts and replies from the period a report covers, with their metrics (impressions, likes, reposts, replies, bookmarks, profile clicks, link clicks).</li>
@@ -217,7 +124,7 @@ var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<sect
 </section>` + layoutBottom))
 
 var termsTmpl = template.Must(template.New("terms").Parse(layoutTop + `<section class="legal">
-<h1 style="font-size:36px">Terms of Service</h1><p class="sub">Last updated: {{.Updated}}</p>
+<h1>Terms of Service</h1><p class="sub">Last updated: {{.Updated}}</p>
 <p>These terms are an agreement between you and {{.LegalName}} ({{.Country}}), who operates {{.Product}}. By using the service you agree to them.</p>
 <h2>The service</h2><p>{{.Product}} reads your X account data with your permission and sends you reports with statistics, explanations and suggestions. It doesn't post or take any action on your X account.</p>
 <h2>Your account</h2><p>You sign in with X and must be at least 18. You're responsible for activity under your account. Don't misuse the service, try to access other people's data, or overload or reverse-engineer it.</p>
@@ -240,6 +147,7 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("deleted") == "1" {
 		d.Notice = "Your account and data have been deleted."
 	}
+	d.BodyClass = "home"
 	landingTmpl.Execute(w, d)
 }
 
