@@ -7,203 +7,200 @@
 <style>
   @font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
   @font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
-  :root { --text:#0f1419; --sub:#536471; --line:#eff3f4; --accent:#1d9bf0; --bg:#f7f9f9; --good:#00a36c; --bad:#e0245e; --warn:#c77c02; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
-  header { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom: 18px; }
-  .brand { font-weight:700; font-size:14px; color:var(--sub); }
-  h1 { font-family:"Anton","Arial Narrow",Impact,sans-serif; font-weight:400; font-size: 40px; line-height:1; margin: 4px 0 0; letter-spacing:.005em; }
-  .range { color:var(--sub); font-size:14px; }
-  .banner { background:#fff4e5; border:1px solid #ffd8a8; color:#7a4a00; padding:10px 14px; border-radius:12px; font-size:13.5px; margin-bottom:14px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
-  .headline { font-size:19px; font-weight:650; letter-spacing:-.01em; background:#E6F4FE; border-color:#1D9BF0; }
-  h2 { font-size:17px; margin:0 0 12px; letter-spacing:-.01em; }
-  h2 small { font-weight:400; color:var(--sub); font-size:13px; margin-left:6px; }
-  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; }
-  .kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; }
+  :root { --ink:#0F1419; --sub:#5B616E; --line:#E6E8EC; --sky:#1D9BF0; --tint:#E6F4FE; --fog:#F3F5F7; --up:#0E9F6E; --down:#E5484D; --warn:#C77C02;
+          --display:"Anton","Arial Narrow",Impact,sans-serif; --text:var(--ink); --accent:var(--sky); --good:var(--up); --bad:var(--down); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:15.5px/1.55 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--ink); text-decoration:underline; text-decoration-color:var(--sky); text-decoration-thickness:1.5px; text-underline-offset:3px; }
+  .wrap { max-width:720px; margin:0 auto; padding:24px 20px 56px; }
+
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:800; font-size:15px; text-decoration:none; }
+  .toolbar button { font:inherit; font-size:13px; font-weight:700; background:#fff; border:1.5px solid var(--ink); border-radius:8px; padding:6px 12px; cursor:pointer; color:var(--ink); }
+  .banner { background:var(--tint); border:1px solid #A9D8F8; padding:9px 13px; border-radius:10px; font-size:13.5px; margin-bottom:14px; }
+
+  /* the summary block */
+  .hero { background:var(--tint); border-radius:18px; padding:22px 22px 18px; margin-bottom:22px; }
+  .who { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .who h1 { font-family:var(--display); font-weight:400; font-size:34px; line-height:1; margin:0; }
+  .who span { color:var(--sub); font-size:14px; }
+  .headline { font-size:21px; line-height:1.35; font-weight:700; letter-spacing:-.01em; margin:12px 0 18px; max-width:32em; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .kpi { background:#fff; border-radius:12px; padding:11px 12px; }
   .kpi .label { color:var(--sub); font-size:12.5px; }
-  .kpi .value { font-family:"Anton","Arial Narrow",Impact,sans-serif; font-weight:400; font-size:30px; letter-spacing:.005em; margin-top:2px; }
-  .delta { font-size:12px; font-weight:650; margin-left:2px; }
-  .delta.up { color:var(--good); } .delta.down { color:var(--bad); } .delta.flat { color:var(--sub); }
-  .notes { color:var(--sub); font-size:13px; margin:0; padding-left:18px; }
-  .post { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .post .meta { color:var(--sub); font-size:12.5px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-  .post .text { margin:6px 0 10px; white-space:pre-wrap; word-wrap:break-word; }
-  .post .nums { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; }
-  .post .nums b { font-weight:700; }
-  .post .why { margin-top:10px; padding:10px 12px; background:#f2f9ff; border-radius:10px; font-size:14px; }
-  .post.low .why { background:#fff5f7; }
-  .pill { display:inline-block; font-size:11.5px; padding:2px 8px; border-radius:999px; background:var(--line); color:var(--sub); text-transform:capitalize; }
-  a { color:var(--accent); text-decoration:none; }
-  .two { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
-  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } h1 { font-size:24px; } }
-  ul.list { margin:0; padding-left:20px; } ul.list li { margin-bottom:8px; }
-  .do h2 { color:var(--good); } .dont h2 { color:var(--bad); }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th { text-align:left; color:var(--sub); font-weight:500; font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--line); }
-  td { padding:8px 0; border-bottom:1px solid var(--line); }
+  .kpi .value { font-family:var(--display); font-size:28px; line-height:1.1; }
+  .delta { font-size:12px; font-weight:700; }
+  .delta.up { color:var(--up); } .delta.down { color:var(--down); } .delta.flat { color:var(--sub); }
+  .sub-line { color:var(--sub); font-size:13px; margin-top:10px; }
+
+  h2 { font-size:18px; margin:0 0 12px; letter-spacing:-.01em; }
+  h2 small { font-weight:400; color:var(--sub); font-size:13px; margin-left:6px; }
+  section { margin-bottom:26px; }
+
+  /* do / stop */
+  .plan { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .plan > div { border:1.5px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .plan h3 { margin:0 0 8px; font-size:14px; }
+  .plan .do h3 { color:var(--up); } .plan .stop h3 { color:var(--down); }
+  .plan ul { margin:0; padding-left:18px; } .plan li { margin-bottom:7px; font-size:14.5px; } .plan li:last-child { margin-bottom:0; }
+
+  /* posts */
+  .best { border:1.5px solid var(--ink); border-radius:14px; padding:15px 16px; }
+  .meta { display:flex; justify-content:space-between; gap:8px; color:var(--sub); font-size:12.5px; }
+  .text { margin:7px 0 10px; white-space:pre-wrap; word-wrap:break-word; }
+  .nums { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--sub); } .nums b { color:var(--ink); }
+  .why { margin-top:10px; padding:9px 12px; background:var(--tint); border-radius:10px; font-size:14px; }
+  .mini { display:grid; grid-template-columns:1fr auto; gap:10px; padding:10px 2px; border-bottom:1px solid var(--line); font-size:14px; align-items:baseline; }
+  .mini:last-child { border-bottom:0; }
+  .mini .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mini a, .meta a { text-decoration:none; } .mini a:hover, .meta a:hover { text-decoration:underline; text-decoration-color:var(--sky); }
+  .meta a { color:var(--sky); font-weight:700; }
+  .mini .n { font-weight:700; white-space:nowrap; }
+  .mini .n.low { color:var(--down); }
+  .label-low { color:var(--sub); font-size:12.5px; margin-top:10px; }
+  .pill { display:inline-block; font-size:11.5px; padding:1px 8px; border-radius:999px; background:var(--fog); color:var(--sub); text-transform:capitalize; }
+
+  /* glance */
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+  .fact { background:var(--fog); border-radius:12px; padding:11px 12px; font-size:13px; color:var(--sub); }
+  .fact b { display:block; color:var(--ink); font-size:15px; margin-bottom:1px; }
+
+  /* tone */
+  .tone { display:flex; gap:16px; align-items:center; }
+  .score { font-family:var(--display); font-size:46px; line-height:1; min-width:64px; }
+  .score.good { color:var(--up); } .score.ok { color:var(--warn); } .score.bad { color:var(--down); }
+  .flag { border-left:3px solid var(--warn); padding:5px 10px; margin-top:8px; font-size:13.5px; background:#FFFAF0; border-radius:0 8px 8px 0; }
+  .flag span { display:block; color:var(--sub); font-size:12px; }
+
+  .idea { padding:10px 0; border-bottom:1px solid var(--line); } .idea:last-child { border-bottom:0; }
+  .idea b { display:block; } .idea span { color:var(--sub); font-size:13.5px; }
+
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:var(--sub); font-weight:500; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); }
+  td { padding:7px 0; border-bottom:1px solid var(--line); }
   td.n, th.n { text-align:right; }
-  .score { display:flex; align-items:center; gap:16px; margin-bottom:12px; }
-  .score .big { font-size:40px; font-weight:800; letter-spacing:-.03em; }
-  .score .big.good { color:var(--good); } .score .big.ok { color:var(--warn); } .score .big.bad { color:var(--bad); }
-  .flag { border-left:3px solid var(--warn); padding:6px 10px; margin:8px 0; font-size:14px; background:#fffaf0; border-radius:0 8px 8px 0; }
-  .flag .reason { color:var(--sub); font-size:12.5px; }
-  .idea { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
-  .idea .hook { font-weight:650; }
-  .idea .why { color:var(--sub); font-size:13.5px; margin-top:4px; }
-  .legend { color:var(--sub); font-size:12px; margin-top:4px; }
-  footer { color:var(--sub); font-size:12.5px; text-align:center; margin-top:24px; }
-  .toolbar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px; }
-  .toolbar button { font:inherit; font-size:13px; font-weight:600; background:#fff; border:1px solid #cfd9de; border-radius:999px; padding:6px 14px; cursor:pointer; color:var(--text); }
+  ul.trends { margin:0; padding-left:18px; } ul.trends li { margin-bottom:6px; }
+  .legend { color:var(--sub); font-size:12px; margin-top:6px; }
+  footer { color:var(--sub); font-size:12px; text-align:center; margin-top:30px; line-height:1.6; }
+
+  @media (max-width:600px) {
+    .kpis { grid-template-columns:1fr 1fr; } .plan, .facts { grid-template-columns:1fr; }
+    .headline { font-size:19px; }
+  }
   @media print {
-    @page { margin: 14mm; }
-    body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    @page { margin:12mm; }
+    body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .wrap { max-width:none; padding:0; }
     .toolbar { display:none; }
-    .kpi, .post, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
-    .kpis, .two { break-inside:avoid; }
-    a { color:var(--text); }
+    .best, .plan, .kpis, .facts, .mini, .idea, .flag, tr, h2 { break-inside:avoid; } h2 { break-after:avoid; }
+    a { text-decoration:none; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<div class="toolbar"><button type="button" onclick="window.print()">Download PDF</button></div>
+<div class="top">
+  <a class="brand" href="{{.BaseURL}}/"><img src="/favicon.svg" alt="" width="24" height="24">Amplifly</a>
+  <div class="toolbar"><button type="button" onclick="window.print()">Download PDF</button></div>
+</div>
 {{if .R.Sample}}<div class="banner">Sample report with made-up data, to show what a real report looks like.</div>{{end}}
-{{if .R.Partial}}<div class="banner">This is your first report. Posts from the last couple of days may still be growing, so their numbers can go up.</div>{{end}}
+{{if .R.Partial}}<div class="banner">Your first report. Posts from the last couple of days may still be growing.</div>{{end}}
 
-<header>
-  <div>
-    <div class="brand">Amplifly · Your week on X</div>
-    <h1>@{{.R.Username}}</h1>
+<div class="hero">
+  <div class="who"><h1>@{{.R.Username}}</h1><span>{{.R.WindowLabel}}</span></div>
+  {{with .R.Insights.Headline}}<p class="headline">{{.}}</p>{{end}}
+  <div class="kpis">
+    <div class="kpi"><div class="label">Impressions</div><div class="value">{{compact .S.Summary.Impressions}}</div>{{delta .S.Deltas "impressions"}}</div>
+    <div class="kpi"><div class="label">Engagement</div><div class="value">{{pct .S.Summary.EngagementRatePct}}</div>{{delta .S.Deltas "engagement_rate_pct"}}</div>
+    <div class="kpi"><div class="label">Profile clicks</div><div class="value">{{compact .S.Summary.ProfileClicks}}</div>{{delta .S.Deltas "profile_clicks"}}</div>
+    <div class="kpi"><div class="label">Followers</div><div class="value">{{compact .S.Summary.Followers}}</div>
+      {{if .HasFDelta}}<span class="delta {{if gt .FDelta 0}}up{{else if lt .FDelta 0}}down{{else}}flat{{end}}">{{if gt .FDelta 0}}+{{end}}{{int .FDelta}} this week</span>{{end}}</div>
   </div>
-  <div class="range">{{.R.WindowLabel}}</div>
-</header>
-
-{{with .R.Insights.Headline}}<div class="card headline">{{.}}</div>{{end}}
-
-<div class="kpis" style="margin-bottom:16px">
-  <div class="kpi"><div class="label">Impressions</div><div class="value">{{compact .S.Summary.Impressions}}</div>{{delta .S.Deltas "impressions"}}</div>
-  <div class="kpi"><div class="label">Engagement rate</div><div class="value">{{pct .S.Summary.EngagementRatePct}}</div>{{delta .S.Deltas "engagement_rate_pct"}}</div>
-  <div class="kpi"><div class="label">Profile clicks</div><div class="value">{{compact .S.Summary.ProfileClicks}}</div>{{delta .S.Deltas "profile_clicks"}}</div>
-  <div class="kpi"><div class="label">Followers</div><div class="value">{{compact .S.Summary.Followers}}</div>
-    {{if .HasFDelta}}<span class="delta {{if gt .FDelta 0}}up{{else if lt .FDelta 0}}down{{else}}flat{{end}}">{{if gt .FDelta 0}}+{{end}}{{int .FDelta}} this week</span>{{end}}</div>
-  <div class="kpi"><div class="label">Posts · Replies</div><div class="value">{{.S.Summary.Originals}} · {{.S.Summary.Replies}}</div>
-    {{if .S.Summary.ThreadParts}}<span class="delta flat">+{{.S.Summary.ThreadParts}} thread {{plural .S.Summary.ThreadParts "part" "parts"}}</span>{{end}}</div>
+  <div class="sub-line">{{.S.Summary.Originals}} {{plural .S.Summary.Originals "post" "posts"}} and {{.S.Summary.Replies}} {{plural .S.Summary.Replies "reply" "replies"}} this week{{if .S.Summary.ThreadParts}}, plus {{.S.Summary.ThreadParts}} thread {{plural .S.Summary.ThreadParts "part" "parts"}}{{end}}.</div>
 </div>
 
-{{if .S.Notes}}<div class="card"><ul class="notes">{{range .S.Notes}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if or .R.Insights.Do .R.Insights.Dont}}
+<section>
+  <h2>Next week</h2>
+  <div class="plan">
+    <div class="do"><h3>Do more of this</h3><ul>{{range $i, $x := .R.Insights.Do}}{{if lt $i 3}}<li>{{$x}}</li>{{end}}{{end}}</ul></div>
+    <div class="stop"><h3>Stop or change</h3><ul>{{range $i, $x := .R.Insights.Dont}}{{if lt $i 2}}<li>{{$x}}</li>{{end}}{{else}}<li>Nothing stood out this week.</li>{{end}}</ul></div>
+  </div>
+</section>
+{{end}}
 
 {{if .S.Top}}
-<div class="card">
-  <h2>What worked <small>your top posts</small></h2>
-  {{range .S.Top}}
-  <div class="post">
-    <div class="meta"><span>{{.Posted}} · <span class="pill">{{.Format}}</span> {{if ne .Kind "post"}}<span class="pill">{{.Kind}}</span>{{end}}</span><a href="{{.URL}}">View post →</a></div>
-    <div class="text">{{clip .Text 400}}</div>
-    <div class="nums"><span><b>{{int .Impressions}}</b> impressions</span><span><b>{{pct .ERPct}}</b> engagement</span><span><b>{{int .Likes}}</b> likes</span><span><b>{{int .Reposts}}</b> reposts</span><span><b>{{int .Bookmarks}}</b> bookmarks</span><span><b>{{int .ProfileClicks}}</b> profile clicks</span></div>
+<section>
+  <h2>What worked</h2>
+  {{with index .S.Top 0}}
+  <div class="best">
+    <div class="meta"><span>Best post · {{.Posted}} <span class="pill">{{.Format}}</span>{{if ne .Kind "post"}} <span class="pill">{{.Kind}}</span>{{end}}</span><a href="{{.URL}}">View post</a></div>
+    <div class="text">{{clip .Text 280}}</div>
+    <div class="nums"><span><b>{{int .Impressions}}</b> impressions</span><span><b>{{pct .ERPct}}</b> engagement</span><span><b>{{int .Bookmarks}}</b> bookmarks</span><span><b>{{int .ProfileClicks}}</b> profile clicks</span></div>
     {{with index $.R.Insights.TopWhy .ID}}<div class="why">{{.}}</div>{{end}}
   </div>
   {{end}}
-</div>
+  {{range $i, $p := .S.Top}}{{if and (gt $i 0) (lt $i 3)}}
+  <div class="mini"><a class="t" href="{{$p.URL}}">{{short $p.Text 90}}</a><span class="n">{{compact $p.Impressions}}</span></div>
+  {{end}}{{end}}
+  {{with .S.Bottom}}{{with index . 0}}
+  <div class="label-low">Weakest post</div>
+  <div class="mini"><a class="t" href="{{.URL}}">{{short .Text 90}}</a><span class="n low">{{compact .Impressions}}</span></div>
+  {{with index $.R.Insights.BottomWhy .ID}}<div class="legend">{{.}}</div>{{end}}
+  {{end}}{{end}}
+</section>
 {{end}}
 
-{{if .S.Bottom}}
-<div class="card">
-  <h2>What didn't <small>your lowest posts</small></h2>
-  {{range .S.Bottom}}
-  <div class="post low">
-    <div class="meta"><span>{{.Posted}} · <span class="pill">{{.Format}}</span></span><a href="{{.URL}}">View post →</a></div>
-    <div class="text">{{clip .Text 300}}</div>
-    <div class="nums"><span><b>{{int .Impressions}}</b> impressions</span><span><b>{{pct .ERPct}}</b> engagement</span><span><b>{{int .Likes}}</b> likes</span></div>
-    {{with index $.R.Insights.BottomWhy .ID}}<div class="why">{{.}}</div>{{end}}
-  </div>
-  {{end}}
-</div>
-{{end}}
-
-<div class="card">
-  <h2>Impressions by day <small>posts · replies under each day</small></h2>
+<section>
+  <h2>Your week at a glance <small>impressions per day</small></h2>
   {{.DailyChart}}
-</div>
+  <div class="facts">
+    <div class="fact"><b>{{with .BestFormat}}{{fmtName .Name}}{{else}}Not enough yet{{end}}</b>{{with .BestFormat}}best format, {{compact .AvgImpressions}} avg{{if $.WorstFmt}} vs {{compact $.WorstFmt.AvgImpressions}} for {{fmtName $.WorstFmt.Name}}{{end}}{{else}}best format (needs 3+ posts each){{end}}</div>
+    <div class="fact"><b>{{with .S.BestHours}}{{.Label}}{{else}}Not enough yet{{end}}</b>{{with .S.BestHours}}best time, {{compact .AvgImpressions}} avg{{else}}best time to post{{end}}</div>
+    <div class="fact"><b>{{with .TopTargets}}{{with index . 0}}@{{.Username}}{{end}}{{else}}No replies{{end}}</b>{{with .TopTargets}}{{with index . 0}}best replies: {{int .ProfileClicks}} profile clicks{{end}}{{else}}reply to grow faster{{end}}</div>
+  </div>
+  {{with .R.Insights.ReplyInsight}}<p class="legend" style="font-size:13.5px">{{.}}</p>{{end}}
+</section>
 
-<div class="card">
-  <h2>Formats <small>average impressions per post</small></h2>
-  {{.FormatChart}}
-  <div class="legend">Grey bars have fewer than 3 posts, so it's too early to compare them.</div>
-</div>
-
-<div class="card">
-  <h2>When you posted <small>average impressions, your local time</small></h2>
-  {{.HourChart}}
-  {{with .S.BestHours}}<div class="legend">Best slot so far: <b>{{.Label}}</b> ({{.Count}} posts).</div>{{else}}<div class="legend">Not enough posts in any slot yet to pick a best time.</div>{{end}}
-</div>
-
-{{if .S.Summary.Replies}}
-<div class="card">
-  <h2>Your replies</h2>
-  {{with .R.Insights.ReplyInsight}}<p style="margin-top:0">{{.}}</p>{{end}}
-  {{.SplitChart}}
-  {{if .S.ReplyTargets}}
-  <table style="margin-top:14px">
-    <tr><th>Replied to</th><th class="n">Replies</th><th class="n">Impressions</th><th class="n">Profile clicks</th></tr>
-    {{range .S.ReplyTargets}}<tr><td>@{{.Username}}</td><td class="n">{{.Replies}}</td><td class="n">{{int .Impressions}}</td><td class="n">{{int .ProfileClicks}}</td></tr>{{end}}
-  </table>
-  {{end}}
-</div>
-{{end}}
-
-<div class="card">
-  <h2>Tone check <small>generic, repetitive or AI-sounding patterns</small></h2>
-  <div class="score"><div class="big {{.ScoreClass}}">{{.R.Tone.Score}}</div>
-    <div>{{.R.Tone.Flagged}} of {{.R.Tone.Checked}} posts and replies had at least one flag.<br>
-    <span class="legend">Generic replies: {{.R.Tone.GenericReplies}} · Near-duplicate replies: {{.R.Tone.RepeatedReplies}} · Stock AI phrases: {{.R.Tone.AIPhrasePosts}} · Hashtag-heavy: {{.R.Tone.HashtagHeavy}} · Links in replies: {{.R.Tone.LinkInReplies}}</span></div></div>
-  {{range .R.Tone.Examples}}<div class="flag">“{{short .Text 160}}”<div class="reason">{{.Reason}}</div></div>{{end}}
-  <div class="legend">This flags patterns that may read as generic or automated. It doesn't claim anything was written by AI.</div>
-</div>
-
-<div class="two">
-  <div class="card do"><h2>Do more of this</h2><ul class="list">{{range .R.Insights.Do}}<li>{{.}}</li>{{end}}</ul></div>
-  <div class="card dont"><h2>Stop or change</h2><ul class="list">{{range .R.Insights.Dont}}<li>{{.}}</li>{{else}}<li>Nothing stood out this week.</li>{{end}}</ul></div>
-</div>
+<section>
+  <h2>Tone check</h2>
+  <div class="tone"><div class="score {{.ScoreClass}}">{{.R.Tone.Score}}</div>
+    <div style="font-size:14px">{{.R.Tone.Flagged}} of {{.R.Tone.Checked}} posts and replies had a flag{{if .R.Tone.GenericReplies}}, including {{.R.Tone.GenericReplies}} generic {{plural .R.Tone.GenericReplies "reply" "replies"}}{{end}}.</div></div>
+  {{range $i, $f := .R.Tone.Examples}}{{if lt $i 2}}<div class="flag">“{{short $f.Text 120}}”<span>{{$f.Reason}}</span></div>{{end}}{{end}}
+</section>
 
 {{if .R.Insights.Ideas}}
-<div class="card">
-  <h2>Ideas for next week</h2>
-  {{range .R.Insights.Ideas}}<div class="idea"><div class="hook">{{.Hook}}</div><div class="why"><span class="pill">{{.Format}}</span> {{.Why}}</div></div>{{end}}
-</div>
+<section>
+  <h2>Ideas to post</h2>
+  {{range $i, $x := .R.Insights.Ideas}}{{if lt $i 3}}<div class="idea"><b>{{$x.Hook}}</b><span><span class="pill">{{$x.Format}}</span> {{$x.Why}}</span></div>{{end}}{{end}}
+</section>
 {{end}}
 
 {{if .R.Competitors}}
-<div class="card">
-  <h2>How you compare <small>original posts this week, public numbers</small></h2>
+<section>
+  <h2>How you compare <small>original posts, public numbers</small></h2>
   <table>
-    <tr><th>Account</th><th class="n">Posts</th><th class="n">Avg impressions</th><th class="n">Engagement rate</th><th class="n">Followers</th></tr>
-    <tr><td><b>@{{.R.Username}} (you)</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n">{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td><td class="n">{{int .S.Summary.Followers}}</td></tr>
-    {{range .R.Competitors}}{{if .Error}}<tr><td>@{{.Username}}</td><td colspan="4" class="legend">{{.Error}}</td></tr>
-    {{else}}<tr><td><a href="https://x.com/{{.Username}}">@{{.Username}}</a></td><td class="n">{{.Posts}}{{if .Capped}}+{{end}}</td><td class="n">{{int .AvgImpressions}}</td><td class="n">{{pct .ERPct}}</td><td class="n">{{int .Followers}}</td></tr>{{end}}{{end}}
+    <tr><th>Account</th><th class="n">Posts</th><th class="n">Avg impressions</th><th class="n">Engagement</th></tr>
+    <tr><td><b>You</b></td><td class="n">{{.S.Summary.Originals}}</td><td class="n">{{int .S.Summary.AvgOriginalImpressions}}</td><td class="n">{{pct .S.Summary.OriginalERPct}}</td></tr>
+    {{range .R.Competitors}}{{if .Error}}<tr><td>@{{.Username}}</td><td colspan="3" class="legend">{{.Error}}</td></tr>
+    {{else}}<tr><td>{{if .Top}}<a href="{{.Top.URL}}">@{{.Username}}</a>{{else}}@{{.Username}}{{end}}</td><td class="n">{{.Posts}}{{if .Capped}}+{{end}}</td><td class="n">{{int .AvgImpressions}}</td><td class="n">{{pct .ERPct}}</td></tr>{{end}}{{end}}
   </table>
-  {{range .R.Competitors}}{{if .Top}}<div class="post" style="margin-top:12px">
-    <div class="meta"><span>@{{.Username}}'s top post{{with .BestFormat}} · best format: {{fmtName .}}{{end}}</span><a href="{{.Top.URL}}">Open on X</a></div>
-    <div class="text">{{clip .Top.Text 280}}</div>
-    <div class="nums"><span><b>{{int .Top.Impressions}}</b> impressions</span><span><b>{{int .Top.Likes}}</b> likes</span><span><b>{{int .Top.Reposts}}</b> reposts</span><span><b>{{pct .Top.ERPct}}</b> engagement</span></div>
-  </div>{{end}}{{end}}
-  <div class="legend">Their numbers are X's public counts for posts they published in the same week. "+" means they posted more than we read ({{.CompCap}} max).</div>
-</div>
+  <div class="legend">Each name links to their best post this week. "+" means they posted more than the {{.CompCap}} we read.</div>
+</section>
 {{end}}
 
 {{if .R.Insights.NicheTrends}}
-<div class="card">
-  <h2>Working in your niche <small>trends, not exact stats</small></h2>
-  <ul class="list">{{range .R.Insights.NicheTrends}}<li>{{.}}</li>{{end}}</ul>
-</div>
+<section>
+  <h2>Working in your niche <small>trends, not exact numbers</small></h2>
+  <ul class="trends">{{range .R.Insights.NicheTrends}}<li>{{.}}</li>{{end}}</ul>
+</section>
 {{end}}
 
 <footer>
-  Every number comes straight from the X API. AI only explains the numbers; it never creates them.<br>
-  Covers posts from {{.R.WindowLabel}} ({{.R.Timezone}}). Generated {{.R.GeneratedAt.Format "Jan 2, 2006 3:04 PM MST"}}.
+  {{range .S.Notes}}{{.}}<br>{{end}}
+  Every number comes straight from the platform. AI only explains the numbers; it never creates them.<br>
+  {{.R.WindowLabel}} ({{.R.Timezone}}) · generated {{.R.GeneratedAt.Format "Jan 2, 2006 3:04 PM MST"}}
 </footer>
 </div>
 </body>

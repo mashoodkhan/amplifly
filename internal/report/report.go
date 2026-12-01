@@ -118,17 +118,17 @@ func deltaBadge(ds []stats.Delta, metric string) template.HTML {
 }
 
 type view struct {
-	R           *Report
-	S           stats.Stats
-	DailyChart  template.HTML
-	FormatChart template.HTML
-	HourChart   template.HTML
-	SplitChart  template.HTML
-	ScoreClass  string
-	BaseURL     string
-	FDelta      int64
-	HasFDelta   bool
-	CompCap     int
+	R          *Report
+	S          stats.Stats
+	DailyChart template.HTML
+	BestFormat *stats.Group        // best format with enough posts to compare, if any
+	WorstFmt   *stats.Group        // weakest format with enough posts, if different
+	TopTargets []stats.ReplyTarget // top reply targets, at most 3
+	ScoreClass string
+	BaseURL    string
+	FDelta     int64
+	HasFDelta  bool
+	CompCap    int
 }
 
 // Render returns the full HTML page for a report.
@@ -144,29 +144,26 @@ func Render(r *Report, baseURL string) ([]byte, error) {
 
 	var daily []bar
 	for _, d := range s.Days {
-		note := fmt.Sprintf("%d · %d", d.Posts, d.Replies)
-		daily = append(daily, bar{Label: d.Label, Value: d.Impressions, Note: note})
+		daily = append(daily, bar{Label: d.Label, Value: d.Impressions})
 	}
-	v.DailyChart = VBars(daily, 640, 210)
+	v.DailyChart = VBars(daily, 640, 160)
 
-	var formats []bar
+	var enough []stats.Group // Formats is sorted best first
 	for _, g := range s.Formats {
-		note := fmt.Sprintf("%d %s", g.Count, map[bool]string{true: "post", false: "posts"}[g.Count == 1])
-		if !g.Enough {
-			note += " · too few"
+		if g.Enough {
+			enough = append(enough, g)
 		}
-		formats = append(formats, bar{Label: funcs["fmtName"].(func(string) string)(g.Name), Value: g.AvgImpressions, Note: note, Dim: !g.Enough})
 	}
-	v.FormatChart = HBars(formats, 640)
-
-	var hours []bar
-	for _, h := range s.Hours {
-		hours = append(hours, bar{Label: h.Label, Value: h.AvgImpressions,
-			Note: fmt.Sprintf("%d %s", h.Count, map[bool]string{true: "post", false: "posts"}[h.Count == 1]), Dim: h.Count < 2, Empty: h.Count == 0})
+	if len(enough) > 0 {
+		v.BestFormat = &enough[0]
 	}
-	v.HourChart = VBars(hours, 640, 200)
-	// "Posts" includes thread parts so the split matches reply_impression_share_pct.
-	v.SplitChart = Split("Posts", s.Summary.Impressions-s.Summary.ReplyImpressions, "Replies", s.Summary.ReplyImpressions, 640)
+	if len(enough) > 1 {
+		v.WorstFmt = &enough[len(enough)-1]
+	}
+	v.TopTargets = s.ReplyTargets
+	if len(v.TopTargets) > 3 {
+		v.TopTargets = v.TopTargets[:3]
+	}
 
 	switch {
 	case r.Tone.Score >= 85:
