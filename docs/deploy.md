@@ -20,6 +20,7 @@ DNS (Namecheap → Domain List → amplifly.app → Advanced DNS): an `A` record
 - App permissions: **Read** only.
 - Env: `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_REDIRECT_URL=https://amplifly.app/auth/x/callback`.
 - Buy credits and **set a spending limit**.
+- Optional: copy the app-only **Bearer Token** (Keys and tokens) → `X_BEARER_TOKEN` to turn on the free `/check` page.
 
 ## 3. xAI (console.x.ai)
 - API key → `XAI_API_KEY`. Pick the model on docs.x.ai → `GROK_MODEL`.

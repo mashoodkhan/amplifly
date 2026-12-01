@@ -38,8 +38,17 @@ One subscription, up to 5 X accounts (the owner's + 4 clients). The owner shares
 their own: they follow the owner's plan, and if the owner leaves Agency their reports pause. Reports are emailed
 to the owner.
 
+## Pro extras (built)
+- Competitors: up to 3 accounts, 30 original posts each per report → ≤ 3 user reads + 90 post reads ≈ $0.48/week.
+- Tuesday check: original posts only, ≤ 50 post reads + 1 user read ≈ $0.26/week. No AI.
+Both are inside the Pro worst case above.
+
+## Free account checker (`/check`)
+Each fresh check reads 1 profile + up to 20 posts ≈ $0.11. Results are cached for 24h per handle (repeat checks are free),
+and fresh checks are capped at `CHECKER_PER_IP` per visitor (default 3) and `CHECKER_DAILY_LIMIT` per day (default 30,
+so at most ~$3.30/day). It only runs when `X_BEARER_TOKEN` is set.
+
 ## Other guards
 - Free signup report: worst case ~$0.37. Capped at `MAX_FREE_REPORTS_PER_DAY` (default 50, about $19/day max), and no free report for X accounts younger than `MIN_ACCOUNT_AGE_DAYS` (default 30).
 - Niche scan: Creator/Pro only, once per niche per week, cached and shared.
 - Set **spending limits in the X developer console and the xAI console** as a final backstop.
-- Competitor tracking and the Tuesday check (Pro) are budgeted at ~$0.75/week but **not built yet**. Re-run the margin check when they are.

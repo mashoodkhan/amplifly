@@ -16,6 +16,11 @@ type Config struct {
 	XClientSecret string // empty for public clients
 	XRedirectURL  string
 
+	// Free account checker (public page). Needs the app-only bearer token.
+	XBearerToken      string
+	CheckerDailyLimit int // fresh checks per day, all visitors (each ~$0.11)
+	CheckerPerIP      int // fresh checks per visitor per day
+
 	// AI writer: xAI Grok by default, or any OpenAI-compatible API via LLM_*.
 	GrokAPIKey     string
 	GrokModel      string
@@ -88,6 +93,9 @@ func Load() Config {
 		XClientID:            os.Getenv("X_CLIENT_ID"),
 		XClientSecret:        os.Getenv("X_CLIENT_SECRET"),
 		XRedirectURL:         env("X_REDIRECT_URL", "http://localhost:8080/auth/x/callback"),
+		XBearerToken:         os.Getenv("X_BEARER_TOKEN"),
+		CheckerDailyLimit:    envInt("CHECKER_DAILY_LIMIT", 30),
+		CheckerPerIP:         envInt("CHECKER_PER_IP", 3),
 		GrokAPIKey:           env("LLM_API_KEY", os.Getenv("XAI_API_KEY")),
 		GrokModel:            env("LLM_MODEL", os.Getenv("GROK_MODEL")),
 		GrokBaseURL:          env("LLM_BASE_URL", "https://api.x.ai/v1"),

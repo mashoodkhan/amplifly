@@ -22,7 +22,7 @@ const baseCSS = `
 a{color:var(--accent);text-decoration:none}.w{max-width:960px;margin:0 auto;padding:0 20px}
 nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
 .logo{font-weight:800;letter-spacing:-.02em;font-size:18px;color:var(--text)}
-.btn{display:inline-block;background:var(--text);color:#fff;padding:11px 20px;border-radius:999px;font-weight:650;border:0;cursor:pointer;font:inherit;font-weight:650}
+.btn{display:inline-block;white-space:nowrap;background:var(--text);color:#fff;padding:11px 20px;border-radius:999px;font-weight:650;border:0;cursor:pointer;font:inherit;font-weight:650}
 .btn.ghost{background:#fff;color:var(--text);border:1px solid #cfd9de}.btn.small{padding:7px 14px;font-size:14px}
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
 .sub{color:var(--sub)}h1{font-size:48px;line-height:1.05;letter-spacing:-.035em;margin:24px 0 14px}
@@ -85,9 +85,9 @@ func (s *Server) data(r *http.Request) pageData {
 
 const layoutTop = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{block "title" .}}{{.Product}}{{end}}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><style>` + baseCSS + `</style></head><body><div class="w">
-<nav><a class="logo" href="/" style="display:flex;align-items:center;gap:8px"><img src="/favicon.svg" alt="" width="28" height="28">{{.Product}}</a><div>{{if .User}}<a class="btn small ghost" href="/app">Your reports</a>{{else}}<a class="btn small ghost" href="/sample" style="margin-right:6px">Sample report</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div></nav>`
+<nav><a class="logo" href="/" style="display:flex;align-items:center;gap:8px"><img src="/favicon.svg" alt="" width="28" height="28">{{.Product}}</a><div>{{if .User}}<a class="btn small ghost" href="/app">Your reports</a>{{else}}<a class="btn small ghost" href="/check" style="margin-right:6px">Check any account</a><a class="btn small ghost" href="/sample" style="margin-right:6px">Sample report</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div></nav>`
 
-const layoutBottom = `<footer><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a>
+const layoutBottom = `<footer><a href="/check">Free account checker</a><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a>
 <p>© {{.Year}} {{.LegalName}}. {{.Product}} is not affiliated with X Corp. or xAI.</p></footer></div>
 <script>try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;document.querySelectorAll('a[href^="/auth/x/login"]').forEach(function(a){a.href+=(a.href.indexOf('?')<0?'?':'&')+'tz='+encodeURIComponent(tz)})}catch(e){}</script>
 </body></html>`
@@ -187,7 +187,7 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <form method="post" action="/logout"><button class="btn ghost small">Log out</button></form></div>
 
 <div class="card" style="margin:16px 0;border-color:#ffd1dc"><h3>Delete account</h3>
-<p class="sub">Deletes your reports and data, disconnects X{{if .Paid}}, and cancels your subscription immediately{{end}}. This can't be undone.</p>
+<p class="sub">Deletes your reports and data, disconnects X{{if .Linked}}, removes your client accounts and their reports{{end}}{{if .Paid}}, and cancels your subscription immediately{{end}}. This can't be undone.</p>
 <form method="post" action="/app/delete"><label>Type DELETE to confirm</label><input name="confirm" autocomplete="off">
 <p><button class="btn" style="background:var(--bad)">Delete my account</button></p></form></div>
 </section>` + layoutBottom))

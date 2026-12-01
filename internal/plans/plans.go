@@ -28,8 +28,8 @@ type Limits struct {
 	MaxPostReads   int // hard stop on billable (unique) X post reads per report: caps + 10 slack for thread parts
 	NicheTrends    bool
 	Ideas          int
-	Competitors    int  // accounts tracked (not built yet)
-	MidWeekCheck   bool // Tuesday mini report (not built yet)
+	Competitors    int  // accounts compared in each weekly report
+	MidWeekCheck   bool // Tuesday check on the week so far
 	HistoryMonths  int  // 0 = unlimited
 	WeekOverWeek   bool
 	FullReplyStats bool

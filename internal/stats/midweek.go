@@ -17,7 +17,7 @@ type Midweek struct {
 	Capped         bool      `json:"capped"`
 
 	HasPrev            bool  `json:"has_prev"`
-	PrevPostsSameDays  int   `json:"prev_posts_same_days"`  // posts on Thu–Mon last week
+	PrevPostsSameDays  int   `json:"prev_posts_same_days"` // posts on Thu–Mon last week
 	PrevAvgImpressions int64 `json:"prev_avg_impressions"` // last full week, per original post
 	Followers          int64 `json:"followers"`
 }

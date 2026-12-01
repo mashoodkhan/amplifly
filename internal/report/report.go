@@ -18,22 +18,22 @@ import (
 
 // Report is one generated weekly report, stored as-is so it never changes later.
 type Report struct {
-	ID          string            `json:"id"` // unguessable, used in /r/{id}
-	UserID      string            `json:"user_id"`
-	Username    string            `json:"username"`
-	Name        string            `json:"name"`
-	WindowKey   string            `json:"window_key"`
-	WindowLabel string            `json:"window_label"`
-	Partial     bool              `json:"partial"`
-	Timezone    string            `json:"timezone"`
-	GeneratedAt time.Time         `json:"generated_at"`
-	Stats       stats.Stats       `json:"stats"`
-	Tone        tone.Result       `json:"tone"`
-	Insights    insights.Insights `json:"insights"`
-	XPostReads  int64             `json:"x_post_reads"`
-	XCostUSD    float64           `json:"x_cost_usd"`
-	Shared      bool              `json:"shared"`
-	Sample      bool              `json:"sample"` // demo data, shown with a banner
+	ID          string             `json:"id"` // unguessable, used in /r/{id}
+	UserID      string             `json:"user_id"`
+	Username    string             `json:"username"`
+	Name        string             `json:"name"`
+	WindowKey   string             `json:"window_key"`
+	WindowLabel string             `json:"window_label"`
+	Partial     bool               `json:"partial"`
+	Timezone    string             `json:"timezone"`
+	GeneratedAt time.Time          `json:"generated_at"`
+	Stats       stats.Stats        `json:"stats"`
+	Tone        tone.Result        `json:"tone"`
+	Insights    insights.Insights  `json:"insights"`
+	XPostReads  int64              `json:"x_post_reads"`
+	XCostUSD    float64            `json:"x_cost_usd"`
+	Shared      bool               `json:"shared"`
+	Sample      bool               `json:"sample"` // demo data, shown with a banner
 	Competitors []stats.Competitor `json:"competitors,omitempty"`
 	// Kind is "" for weekly and signup reports, "midweek" for the Tuesday check.
 	Kind    string         `json:"kind,omitempty"`

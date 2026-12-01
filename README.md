@@ -87,6 +87,14 @@ Deployment and launch checklist: **`docs/deploy.md`**.
 3. Pro extras: competitor tracking, Tuesday check (re-run `tools/margin.py` after)
 4. Postgres store (schema in `migrations/`), needed before running more than one instance
 
+## Features beyond the weekly report
+
+- **Competitors (Pro):** add up to 3 handles in settings; each weekly report compares your week with theirs (public numbers) and shows their top post.
+- **Tuesday check (Pro):** a short mid-week report on your posts so far vs last week's pace. Rule-based, no AI.
+- **Download PDF:** every report has a print-ready layout (agencies can send it to clients).
+- **Any AI provider:** set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` to use any OpenAI-compatible API instead of xAI.
+- **Free account checker:** `/check?u=handle` shows anyone's recent public numbers. Rate-limited and cached; needs `X_BEARER_TOKEN`.
+
 ## Plans
 
 Starter $7, Creator $12, Pro $24, **Agency $49** (up to 5 X accounts on one bill). Limits live in `internal/plans`; margins in `docs/pricing.md` (`python3 tools/margin.py`).

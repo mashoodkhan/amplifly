@@ -36,6 +36,7 @@ type Server struct {
 
 	billingMu sync.Mutex
 	linkMu    sync.Mutex // serialises adding agency accounts (slot counting)
+	checks    checker    // free account checker: limits and cache
 	pendingMu sync.Mutex
 	pending   map[string]pendingLogin // state -> login
 }
@@ -59,6 +60,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /apple-touch-icon.png", serveAsset(touchIcon, "image/png"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /sample", s.sampleReport)
+	mux.HandleFunc("GET /check", s.check)
 	mux.HandleFunc("GET /privacy", s.privacy)
 	mux.HandleFunc("GET /terms", s.terms)
 	mux.HandleFunc("POST /billing/checkout", s.sameOrigin(s.requireUser(s.checkout)))
