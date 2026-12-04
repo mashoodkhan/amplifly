@@ -3,3 +3,8 @@
 *.tmp
 /server
 sample-report.html
+
+# terraform
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate*
+deploy/terraform/terraform.tfvars

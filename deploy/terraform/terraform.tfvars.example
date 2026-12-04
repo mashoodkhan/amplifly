@@ -1,0 +1,4 @@
+region              = "ap-south-1"
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+ssh_allowed_cidr    = "YOUR.IP.ADDRESS/32"   # curl ifconfig.me
+budget_alert_email  = "you@example.com"
