@@ -24,7 +24,9 @@ const audienceCSS = `<style>
 .band{background:var(--ink);color:#fff;border-radius:16px;padding:36px;margin:40px 0;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
 .band h2{font-size:clamp(32px,4vw,48px);margin:0 0 8px}.band p{margin:0;color:#C4C8D0;max-width:34em}
 .band .btn{background:#fff;color:var(--ink);border-color:#fff}
-@media(max-width:960px){.feats{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr 1fr}}
+.early{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:start;padding:56px 0 8px}
+.early form .btn{margin-top:16px;width:100%}
+@media(max-width:960px){.early{grid-template-columns:1fr;gap:16px}.feats{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.feats,.flow{grid-template-columns:1fr}.aud-hero{padding:36px 0 44px}.band{padding:26px}.aud-hero .ctas .btn{flex:1}}
 </style>`
 
@@ -61,7 +63,7 @@ var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceC
   <span class="aud-tag soon">For brands · coming soon</span>
   <h1>See which creators actually moved the needle.</h1>
   <p class="lede">You pay creators to post about your launch. {{.Product}} will show you what each post really did, who is worth booking again, and what a fair price looks like next time.</p>
-  <div class="ctas"><a class="btn" href="mailto:{{.Support}}?subject=Amplifly%20for%20brands%20early%20access">Get early access</a><a class="btn ghost" href="/#pricing">See the Agency plan</a></div>
+  <div class="ctas"><a class="btn" href="#early-access">Get early access</a><a class="btn ghost" href="/#pricing">See the Agency plan</a></div>
 </div></section>
 <main class="w page">
 <div class="flow">
@@ -70,6 +72,17 @@ var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceC
   <div class="feat"><h3>Worth booking again?</h3><p>Each creator scored on real reach and reactions, not follower count.</p></div>
   <div class="feat"><h3>Know what to pay</h3><p>A fair price suggestion per creator, based on what their posts delivered.</p></div>
 </div>
+<section id="early-access" class="early">
+  <div><h2>Get early access</h2><p class="sub">Brand campaign reports open to a small group first. Tell us where to reach you.</p></div>
+  <form method="post" action="/waitlist" class="card">
+    <input type="hidden" name="kind" value="brand">
+    <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@brand.com">
+    <label for="company">Brand or company</label><input id="company" name="company" maxlength="100" autocomplete="organization">
+    <label for="note">What do you want to measure? <span class="sub">(optional)</span></label><input id="note" name="note" maxlength="300" placeholder="e.g. our launch with 6 creators on X">
+    <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+    <button class="btn" type="submit">Request early access</button>
+  </form>
+</section>
 <div class="band"><div><h2>Need reports for your brand today?</h2><p>The Agency plan covers {{with .Agency}}up to {{.L.Accounts}} accounts{{else}}several accounts{{end}}, your brand's and your creators', with a full report for each every Friday.</p></div>
 <a class="btn" href="/#pricing">See the Agency plan</a></div>
 </main>` + layoutBottom))

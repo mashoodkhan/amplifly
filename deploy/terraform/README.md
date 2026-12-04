@@ -75,7 +75,7 @@ cat ~/.ssh/github.pub      # GitHub → repo Settings → Deploy keys → Add (l
 printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  User git\n  IdentityFile ~/.ssh/github\n' >> ~/.ssh/config
 
 git clone git@github.com:mashoodkhan/amplifly.git && cd amplifly
-nano .env && chmod 600 .env                           # values: docs/deploy.md
+nano .env && chmod 600 .env                           # starting values; API keys come later via ./deploy/configure.sh (docs/launch.md)
 docker compose up -d --build
 ```
 

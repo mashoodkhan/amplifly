@@ -41,6 +41,7 @@ type Server struct {
 	pendingMu sync.Mutex
 	pending   map[string]pendingLogin // state -> login
 	emails    emailLogins             // email sign-in links and limits
+	waits     waitlist                // early-access signups
 }
 
 type pendingLogin struct {
@@ -76,6 +77,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))
 	mux.HandleFunc("POST /app/accounts/{id}/remove", s.sameOrigin(s.requireUser(s.removeLinked)))
 	mux.HandleFunc("GET /login", s.loginPage)
+	mux.HandleFunc("POST /waitlist", s.sameOrigin(s.joinWaitlist))
 	mux.HandleFunc("POST /auth/email", s.sameOrigin(s.sendEmailLink))
 	mux.HandleFunc("GET /auth/email/verify", s.confirmEmailLink)
 	mux.HandleFunc("POST /auth/email/verify", s.sameOrigin(s.verifyEmailLink))
@@ -193,6 +195,10 @@ func (s *Server) sampleReport(w http.ResponseWriter, r *http.Request) {
 // ---------- OAuth ----------
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.xReady() {
+		s.comingSoon(w, r) // X keys not added yet
+		return
+	}
 	p := xapi.NewPKCE()
 	var owner string
 	if inv := r.URL.Query().Get("invite"); inv != "" {

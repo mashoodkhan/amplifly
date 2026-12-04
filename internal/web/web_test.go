@@ -70,7 +70,7 @@ func setup(t *testing.T) (*Server, *httptest.Server, *fakeDodo, func()) {
 	oldRevoke := xapi.RevokeURL
 	xapi.RevokeURL = xs.URL + "/revoke"
 
-	cfg := config.Config{BaseURL: "http://app.test", SessionSecret: "s", SupportEmail: "help@app.test",
+	cfg := config.Config{BaseURL: "http://app.test", SessionSecret: "s", SupportEmail: "help@app.test", XClientID: "cid",
 		ProductName: "Test", DodoWebhookSecret: whsec, DodoAPIKey: "dodo_test_x",
 		DodoProducts:   map[string]string{"pdt_c_m": "creator", "pdt_p_m": "pro"},
 		DodoProductFor: map[string]string{"creator:month": "pdt_c_m", "pro:month": "pdt_p_m"}}

@@ -61,8 +61,13 @@ curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "localhost:8080/admin/run?user=<yo
 ```
 Your x id is the file name in `data/users/`.
 
-## Deploy (Hetzner + Coolify, or Fly.io)
-`docker build -t amplifly .` gives a ~10 MB distroless image. Mount a volume at `/data`, set the env vars, and point `BASE_URL` and `X_REDIRECT_URL` at your domain. Run **one** instance: the scheduler runs in-process.
+## Deploy
+Production runs on one AWS server built with Terraform (`deploy/terraform/README.md`): Docker Compose with the app and Caddy (HTTPS). Run **one** instance: the scheduler runs in-process.
+
+- Ship code: `./deploy/deploy.sh` (from your Mac)
+- Add or change keys: `./deploy/configure.sh` (on the server)
+- Test every key: `docker compose exec app /server check`
+- Create Dodo plans and webhook: `docker compose exec app /server dodo-setup` (configure.sh runs it for you)
 
 ## Pricing
 Plan limits live in `internal/plans`. Margins, worst cases and assumptions are in `docs/pricing.md`. Re-run `python3 tools/margin.py` before changing prices or caps.
@@ -79,7 +84,7 @@ Plan limits live in `internal/plans`. Margins, worst cases and assumptions are i
 ## Site pages
 `/` landing + pricing, `/sample`, `/privacy`, `/terms` (drafts filled from `LEGAL_NAME`, `LEGAL_COUNTRY`, `SUPPORT_EMAIL`, `PRODUCT_NAME`), `/app` dashboard (reports, plan, billing, settings, delete account).
 
-Deployment and launch checklist: **`docs/deploy.md`**.
+Launch checklist (what to sign up for and where to paste keys): **`docs/launch.md`**.
 
 ## Next up
 1. Free "analyze any handle" public scan (Grok-only, cached 7 days, 1 per email)

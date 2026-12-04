@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"amplifly/internal/insights"
 	"amplifly/internal/pipeline"
 	"amplifly/internal/scheduler"
+	"amplifly/internal/setup"
 	"amplifly/internal/store"
 	"amplifly/internal/web"
 	"amplifly/internal/xapi"
@@ -29,6 +31,9 @@ import (
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg := config.Load()
+	if len(os.Args) > 1 {
+		os.Exit(command(cfg, os.Args[1]))
+	}
 	if err := cfg.Validate(); err != nil {
 		log.Error("config", "err", err)
 		os.Exit(1)
@@ -100,4 +105,50 @@ func main() {
 	defer cancel()
 	httpSrv.Shutdown(shutdown)
 	log.Info("stopped")
+}
+
+// command runs a one-off tool instead of the server, e.g.
+//
+//	docker compose exec app /server check
+func command(cfg config.Config, name string) int {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	switch name {
+	case "check":
+		c := setup.NewChecker(cfg)
+		c.Run(ctx)
+		c.Print(os.Stdout)
+		if c.Failed() {
+			return 1
+		}
+		return 0
+	case "dodo-setup":
+		if cfg.DodoAPIKey == "" {
+			fmt.Fprintln(os.Stderr, "Set DODO_API_KEY (and DODO_ENV) first.")
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "Dodo %s: making sure all plans and the webhook exist...\n", cfg.DodoEnv)
+		err := setup.DodoSetup(ctx, billing.New(cfg.DodoAPIKey, cfg.DodoEnv), cfg.ProductName, cfg.BaseURL, os.Stdout, os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		return 0
+	case "health":
+		port := cfg.Addr
+		if strings.HasPrefix(port, ":") {
+			port = "127.0.0.1" + port
+		}
+		resp, err := (&http.Client{Timeout: 3 * time.Second}).Get("http://" + port + "/healthz")
+		if err != nil || resp.StatusCode != 200 {
+			return 1
+		}
+		resp.Body.Close()
+		return 0
+	case "waitlist":
+		return web.PrintWaitlist(cfg.DataDir, os.Stdout)
+	default:
+		fmt.Fprintln(os.Stderr, "commands: check, dodo-setup, health, waitlist")
+		return 2
+	}
 }
