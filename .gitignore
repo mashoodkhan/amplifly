@@ -8,3 +8,10 @@ sample-report.html
 deploy/terraform/.terraform/
 deploy/terraform/*.tfstate*
 deploy/terraform/terraform.tfvars
+
+# SSH private keys must never be committed (keep them in ~/.ssh)
+*keypair*
+!*keypair*.pub
+*.pem
+id_rsa
+id_ed25519
