@@ -71,7 +71,8 @@ test -f /var/lib/amplifly-ready && echo ready         # first boot takes ~3 minu
 # Read-only GitHub access for this server only
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/github -C amplifly-server
 cat ~/.ssh/github.pub      # GitHub → repo Settings → Deploy keys → Add (leave "write" OFF)
-printf 'Host github.com\n  IdentityFile ~/.ssh/github\n' >> ~/.ssh/config
+# Outbound port 22 is blocked, so GitHub SSH goes over 443
+printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  User git\n  IdentityFile ~/.ssh/github\n' >> ~/.ssh/config
 
 git clone git@github.com:mashoodkhan/amplifly.git && cd amplifly
 nano .env && chmod 600 .env                           # values: docs/deploy.md
