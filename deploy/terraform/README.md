@@ -8,7 +8,7 @@ snapshots under $1.
 
 | Layer | What's in place |
 |---|---|
-| AWS login | IAM Identity Center (SSO) with MFA, short-lived credentials. No long-lived access keys. Root has MFA and no keys. |
+| AWS login | `aws login` with an MFA-protected IAM user: short-lived credentials, no access keys on disk. Root has MFA and no keys. |
 | Deploy permissions | `deployer-policy.json`: EC2 in ap-south-1 only, IAM limited to `amplifly-*` roles and two managed policies, budgets, snapshots, Session Manager to this server only. |
 | Wrong-account guard | `aws_account_id`: Terraform refuses any other account (work profiles, stray `AWS_*` variables). |
 | Server access | No SSH port open. Shell and SSH go through SSM Session Manager, authenticated by your SSO login and logged in CloudTrail. |
@@ -23,33 +23,34 @@ snapshots under $1.
 
 ## 1. AWS login (once)
 
-Use your **personal** AWS account, not work.
+Use your **personal** AWS account, not work. Don't enable IAM Identity Center: it needs AWS Organizations,
+which moves a free-plan account to paid and drops its credits. `aws login` gives the same short-lived,
+MFA-backed CLI credentials without it.
 
 1. Sign in as root and make sure **MFA** is on (IAM → Security credentials). Delete any root access keys.
-   If you created an IAM user with access keys earlier, delete that user.
-2. Open **IAM Identity Center** → **Enable**, choosing region ap-south-1. This creates a free AWS Organization
-   with your account as its management account.
-3. **Users** → Add user (your email). Accept the invite, set a password, then register an MFA device.
-4. **Permission sets** → Create → Custom. Add an inline policy: paste `deployer-policy.json`.
-   Session duration: 1 hour.
-5. **AWS accounts** → tick your account → Assign users → your user + that permission set.
-6. On your Mac:
+2. IAM → **Policies** → Create policy → JSON: paste `deployer-policy.json`. Name it `amplifly-deployer`.
+3. IAM → **Users** → Create user `mashood-deployer`, **with console access**, custom password.
+   Attach policies directly: `amplifly-deployer` and the AWS managed `SignInLocalDevelopmentAccess`.
+   No access keys.
+4. Open the user → **Security credentials** → **Assign MFA device** (authenticator app).
+5. On your Mac (AWS CLI 2.32 or newer):
 
 ```bash
-brew install awscli
+brew install awscli && brew upgrade awscli
 brew install --cask session-manager-plugin
-aws configure sso --profile amplifly     # start URL is on the Identity Center dashboard; region ap-south-1
+aws login --profile amplifly      # browser opens: sign in as mashood-deployer with MFA; region ap-south-1
 aws sts get-caller-identity --profile amplifly   # "Account" goes in aws_account_id
 ```
 
-Each day, sign in once with `aws sso login --profile amplifly`.
+Credentials last 15 minutes and refresh on their own for up to 12 hours; then run `aws login --profile amplifly` again.
+Day-to-day, sign in to the console as `mashood-deployer` too, and keep root for billing only.
 
 ## 2. Create the server
 
 ```bash
 cd deploy/terraform
 cp terraform.tfvars.example terraform.tfvars   # fill in aws_account_id and your email
-aws sso login --profile amplifly
+aws login --profile amplifly
 terraform init
 terraform validate
 terraform plan        # 11 to add
