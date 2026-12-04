@@ -92,6 +92,15 @@ curl -X POST -H "X-Admin-Token: $(grep ^ADMIN_TOKEN .env | cut -d= -f2)" "http:/
 ssh amplifly 'cd ~/amplifly && git pull && docker compose up -d --build'
 ```
 
+## Stop and start
+
+```bash
+terraform apply -var server_running=false   # site offline; disk, data and IP kept
+terraform apply                             # back on (server_running defaults to true)
+```
+
+Stopped, you still pay for the disk and the IP (about $5.50/month), not the server.
+
 ## Break-glass SSH
 
 If SSM is ever down, set `ssh_allowed_cidr = "x.x.x.x/32"` (`curl -4 ifconfig.me`), run `terraform apply`,
