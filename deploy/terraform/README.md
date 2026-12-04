@@ -92,6 +92,16 @@ curl -X POST -H "X-Admin-Token: $(grep ^ADMIN_TOKEN .env | cut -d= -f2)" "http:/
 ssh amplifly 'cd ~/amplifly && git pull && docker compose up -d --build'
 ```
 
+## Stop and start
+
+```bash
+aws ec2 stop-instances  --instance-ids $(terraform output -raw instance_id) --profile amplifly --region us-east-1
+aws ec2 start-instances --instance-ids $(terraform output -raw instance_id) --profile amplifly --region us-east-1
+```
+
+Stopped: site offline, disk, data and IP kept, about $5.50/month for the disk and IP. Terraform doesn't track
+running/stopped, so `terraform apply` won't start it again by itself.
+
 ## Break-glass SSH
 
 If SSM is ever down, set `ssh_allowed_cidr = "x.x.x.x/32"` (`curl -4 ifconfig.me`), run `terraform apply`,
