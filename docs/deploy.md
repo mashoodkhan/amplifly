@@ -53,3 +53,21 @@ Verify `amplifly.app` (DNS records), then `RESEND_API_KEY` and `EMAIL_FROM="Ampl
 - [ ] Spending limits set in the X and xAI consoles.
 - [ ] Backups: daily snapshot of the `/data` volume (Hetzner snapshots or `restic` to object storage).
 - [ ] Uptime monitor on `https://amplifly.app/healthz` (UptimeRobot / Better Stack, free tier).
+
+## Option B: any Linux server (AWS EC2, Hetzner, DigitalOcean) with Docker Compose
+
+No Coolify needed. `docker-compose.yml` runs the app plus Caddy, which gets the HTTPS certificate for amplifly.app by itself.
+
+1. Server: Ubuntu 24.04, 2 GB RAM (EC2 `t4g.small` or `t3.small`), ports 22, 80 and 443 open, an Elastic IP.
+2. DNS: Namecheap → Advanced DNS → A record, host `@`, value = the server IP. Optional: CNAME `www` → `amplifly.app.`
+3. On the server:
+   ```bash
+   sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
+   sudo usermod -aG docker $USER && newgrp docker
+   git clone https://github.com/mashoodkhan/amplifly.git && cd amplifly   # private repo: use a GitHub token as the password
+   cp .env.example .env && nano .env     # fill in the values (see below)
+   docker compose up -d --build
+   ```
+4. Update later: `git pull && docker compose up -d --build`
+5. Back up: `docker run --rm -v amplifly_appdata:/data -v $PWD:/b alpine tar czf /b/amplifly-data.tgz -C /data .`
+6. Move to another server: copy that backup, restore it into the new server's volume, start, and point the A record at the new IP.

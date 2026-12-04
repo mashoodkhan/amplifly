@@ -1,0 +1,8 @@
+amplifly.app {
+	encode gzip
+	reverse_proxy app:8080
+}
+
+www.amplifly.app {
+	redir https://amplifly.app{uri} permanent
+}
