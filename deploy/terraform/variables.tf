@@ -15,13 +15,13 @@ variable "aws_account_id" {
 }
 
 variable "region" {
-  description = "AWS region. ap-south-1 (Mumbai) is closest to you; us-east-1 is closest to US users."
+  description = "AWS region. us-east-1 (N. Virginia): close to US users, ~80 ms to Europe, next to the X and xAI APIs."
   type        = string
-  default     = "ap-south-1"
+  default     = "us-east-1"
 }
 
 variable "instance_type" {
-  description = "t4g.small = 2 vCPU, 2 GB RAM, ARM (Graviton), $0.0112/h in Mumbai, half the price of t3.small. Use t3.small for x86."
+  description = "t4g.small = 2 vCPU, 2 GB RAM, ARM (Graviton), $0.0168/h in us-east-1, cheaper than t3.small. Use t3.small for x86."
   type        = string
   default     = "t4g.small"
 }

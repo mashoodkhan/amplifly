@@ -1,7 +1,7 @@
 # Amplifly on AWS (Terraform)
 
 One ARM server (Ubuntu 24.04, t4g.small) with an Elastic IP, an encrypted 20 GB disk, daily snapshots
-and cost alerts. DNS stays at Namecheap. About **$14/month**: server ~$8.2, public IPv4 ~$3.6, disk ~$1.8,
+and cost alerts. DNS stays at Namecheap. About **$18/month**: server ~$12.3, public IPv4 ~$3.6, disk ~$1.6,
 snapshots under $1.
 
 ## Security model
@@ -9,7 +9,7 @@ snapshots under $1.
 | Layer | What's in place |
 |---|---|
 | AWS login | `aws login` with an MFA-protected IAM user: short-lived credentials, no access keys on disk. Root has MFA and no keys. |
-| Deploy permissions | `deployer-policy.json`: EC2 in ap-south-1 only, IAM limited to `amplifly-*` roles and two managed policies, budgets, snapshots, Session Manager to this server only. |
+| Deploy permissions | `deployer-policy.json`: EC2 in us-east-1 only, IAM limited to `amplifly-*` roles and two managed policies, budgets, snapshots, Session Manager to this server only. |
 | Wrong-account guard | `aws_account_id`: Terraform refuses any other account (work profiles, stray `AWS_*` variables). |
 | Server access | No SSH port open. Shell and SSH go through SSM Session Manager, authenticated by your SSO login and logged in CloudTrail. |
 | Network | In: 80 and 443 only. Out: 80 and 443 only. |
@@ -38,7 +38,7 @@ MFA-backed CLI credentials without it.
 ```bash
 brew install awscli && brew upgrade awscli
 brew install --cask session-manager-plugin
-aws login --profile amplifly      # browser opens: sign in as mashood-deployer with MFA; region ap-south-1
+aws login --profile amplifly      # browser opens: sign in as mashood-deployer with MFA; region us-east-1
 aws sts get-caller-identity --profile amplifly   # "Account" goes in aws_account_id
 ```
 

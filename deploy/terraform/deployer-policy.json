@@ -6,7 +6,7 @@
       "Effect": "Allow",
       "Action": "ec2:*",
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "ap-south-1" } }
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-1" } }
     },
     {
       "Sid": "OnlyAmpliflyRoles",
@@ -50,7 +50,7 @@
       "Effect": "Allow",
       "Action": "dlm:*",
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "ap-south-1" } }
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-1" } }
     },
     {
       "Sid": "CostAlerts",
@@ -62,7 +62,7 @@
       "Sid": "SessionManagerToAmpliflyOnly",
       "Effect": "Allow",
       "Action": "ssm:StartSession",
-      "Resource": "arn:aws:ec2:ap-south-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": { "StringEquals": { "ssm:resourceTag/Project": "amplifly" } }
     },
     {
@@ -70,8 +70,8 @@
       "Effect": "Allow",
       "Action": "ssm:StartSession",
       "Resource": [
-        "arn:aws:ssm:ap-south-1::document/AWS-StartSSHSession",
-        "arn:aws:ssm:ap-south-1:*:document/SSM-SessionManagerRunShell"
+        "arn:aws:ssm:us-east-1::document/AWS-StartSSHSession",
+        "arn:aws:ssm:us-east-1:*:document/SSM-SessionManagerRunShell"
       ]
     },
     {
