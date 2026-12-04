@@ -71,6 +71,12 @@ resource "aws_instance" "amplifly" {
     http_tokens = "required" # IMDSv2 only
   }
 
+  # t3 defaults to "unlimited", which bills extra for sustained CPU.
+  # "standard" just slows down instead, so the bill can't jump.
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
   tags = { Name = "amplifly" }
 
   lifecycle {
@@ -97,6 +103,14 @@ resource "aws_budgets_budget" "monthly" {
     threshold                  = 80
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.budget_alert_email]
   }
 }

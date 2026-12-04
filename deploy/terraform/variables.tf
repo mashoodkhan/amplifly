@@ -1,3 +1,20 @@
+variable "aws_profile" {
+  description = "Named profile in ~/.aws/credentials (aws configure --profile amplifly)."
+  type        = string
+  default     = "amplifly"
+}
+
+variable "aws_account_id" {
+  description = "Your personal 12-digit AWS account ID. Terraform refuses to run against any other account. Empty = no check."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.aws_account_id == "" || can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "aws_account_id must be 12 digits (aws sts get-caller-identity --profile amplifly), or empty."
+  }
+}
+
 variable "region" {
   description = "AWS region. ap-south-1 (Mumbai) is closest to you; us-east-1 is closest to US users."
   type        = string
@@ -13,20 +30,36 @@ variable "instance_type" {
 variable "root_volume_gb" {
   type    = number
   default = 20
+
+  validation {
+    condition     = var.root_volume_gb >= 8 && var.root_volume_gb <= 100
+    error_message = "root_volume_gb must be between 8 and 100."
+  }
 }
 
 variable "ssh_public_key_path" {
-  description = "Path to your SSH public key, e.g. ~/.ssh/id_ed25519.pub"
+  description = "Path to your SSH PUBLIC key (ends in .pub), e.g. ~/.ssh/id_ed25519.pub"
   type        = string
+
+  validation {
+    condition     = endswith(var.ssh_public_key_path, ".pub") && fileexists(pathexpand(var.ssh_public_key_path))
+    error_message = "ssh_public_key_path must point to an existing .pub file. Never use the private key here."
+  }
 }
 
 variable "ssh_allowed_cidr" {
-  description = "Who may SSH in. Use your own IP as x.x.x.x/32 (curl ifconfig.me). 0.0.0.0/0 allows anyone to try."
+  description = "Who may SSH in: your IPv4 address as x.x.x.x/32 (curl -4 ifconfig.me). 0.0.0.0/0 allows anyone to try."
   type        = string
+
+  validation {
+    # cidrnetmask only accepts IPv4, so this also rejects IPv6 addresses.
+    condition     = can(cidrnetmask(var.ssh_allowed_cidr))
+    error_message = "ssh_allowed_cidr must be IPv4 like 49.37.10.20/32. Get it with: curl -4 ifconfig.me"
+  }
 }
 
 variable "budget_alert_email" {
-  description = "Email for a monthly cost alert. Leave empty to skip the budget."
+  description = "Email for monthly cost alerts. Leave empty to skip the budget."
   type        = string
   default     = ""
 }

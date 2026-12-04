@@ -3,6 +3,19 @@
 One EC2 server (Ubuntu 24.04, t3.small), an Elastic IP, a security group (80/443 open, 22 only from your IP),
 an encrypted 20 GB disk, and an optional monthly cost alert. DNS stays at Namecheap.
 
+## AWS access (once)
+
+In the AWS console (your personal account, not work): IAM → Users → Create user `amplifly-terraform`,
+no console access. Attach `AmazonEC2FullAccess`, plus an inline policy allowing `budgets:*` on `*`.
+Then Security credentials → Create access key → "Command Line Interface". On your Mac:
+
+```bash
+aws configure --profile amplifly        # paste the key there, region ap-south-1
+aws sts get-caller-identity --profile amplifly   # the "Account" value goes in aws_account_id
+```
+
+Keys live in `~/.aws/credentials` only — never in this repo or in chat.
+
 ## Up
 
 ```bash
