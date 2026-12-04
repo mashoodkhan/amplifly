@@ -21,9 +21,9 @@ variable "region" {
 }
 
 variable "instance_type" {
-  description = "t4g.small = 2 vCPU, 2 GB RAM, ARM (Graviton), $0.0168/h in us-east-1, cheaper than t3.small. Use t3.small for x86."
+  description = "t4g.micro = 2 vCPU, 1 GB RAM, ARM, ~$6/month. Plenty for launch. Move to t4g.small (2 GB) when needed: change this and apply (a 1-2 minute restart, data and IP stay). Stay on Graviton (t4g): switching to x86 types like t2/t3 would need a new server."
   type        = string
-  default     = "t4g.small"
+  default     = "t4g.micro"
 }
 
 variable "termination_protection" {

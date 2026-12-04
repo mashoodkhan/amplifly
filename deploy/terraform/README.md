@@ -1,7 +1,7 @@
 # Amplifly on AWS (Terraform)
 
-One ARM server (Ubuntu 24.04, t4g.small) with an Elastic IP, an encrypted 20 GB disk, daily snapshots
-and cost alerts. DNS stays at Namecheap. About **$18/month**: server ~$12.3, public IPv4 ~$3.6, disk ~$1.6,
+One ARM server (Ubuntu 24.04, t4g.micro) with an Elastic IP, an encrypted 20 GB disk, daily snapshots
+and cost alerts. DNS stays at Namecheap. About **$12/month**: server ~$6.1, public IPv4 ~$3.6, disk ~$1.6,
 snapshots under $1.
 
 ## Security model
