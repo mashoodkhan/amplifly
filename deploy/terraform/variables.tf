@@ -80,9 +80,3 @@ variable "monthly_budget_usd" {
   type    = string
   default = "25"
 }
-
-variable "server_running" {
-  description = "false stops the server (site goes offline, data and IP kept). true starts it again."
-  type        = bool
-  default     = true
-}

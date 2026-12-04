@@ -152,12 +152,6 @@ resource "aws_instance" "amplifly" {
   }
 }
 
-# Start or stop the server: terraform apply -var server_running=false
-resource "aws_ec2_instance_state" "amplifly" {
-  instance_id = aws_instance.amplifly.id
-  state       = var.server_running ? "running" : "stopped"
-}
-
 resource "aws_eip" "amplifly" {
   instance = aws_instance.amplifly.id
   domain   = "vpc"
