@@ -70,6 +70,9 @@ func main() {
 	runner := &pipeline.Runner{Cfg: cfg, Store: st, OAuth: oauth, Box: box, Grok: g, Mailer: mailer, Log: log,
 		Writer: &insights.Writer{Grok: g, MaxRetries: cfg.GrokMaxRetries, Log: log}}
 	srv := &web.Server{Cfg: cfg, Store: st, OAuth: oauth, Box: box, Runner: runner, Log: log}
+	if mailer != nil {
+		srv.Mail = mailer // turns on email sign-in
+	}
 	if cfg.BillingEnabled() {
 		srv.Billing = billing.New(cfg.DodoAPIKey, cfg.DodoEnv)
 		log.Info("billing enabled", "env", cfg.DodoEnv, "products", len(cfg.DodoProducts))

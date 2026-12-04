@@ -32,6 +32,7 @@ type Server struct {
 	Box     *crypto.Box
 	Runner  *pipeline.Runner
 	Billing *billing.Client // nil when Dodo isn't configured
+	Mail    Mailer          // nil when email isn't configured (no email sign-in)
 	Log     *slog.Logger
 
 	billingMu sync.Mutex
@@ -39,6 +40,7 @@ type Server struct {
 	checks    checker    // free account checker: limits and cache
 	pendingMu sync.Mutex
 	pending   map[string]pendingLogin // state -> login
+	emails    emailLogins             // email sign-in links and limits
 }
 
 type pendingLogin struct {
@@ -46,6 +48,7 @@ type pendingLogin struct {
 	tz       string
 	plan     string // plan picked on the pricing page before signing in
 	owner    string // set when the login came from an agency invite link
+	email    string // verified address, when the login came from an email link
 	expires  time.Time
 }
 
@@ -72,6 +75,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /webhooks/dodo", s.dodoWebhook)
 	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))
 	mux.HandleFunc("POST /app/accounts/{id}/remove", s.sameOrigin(s.requireUser(s.removeLinked)))
+	mux.HandleFunc("GET /login", s.loginPage)
+	mux.HandleFunc("POST /auth/email", s.sameOrigin(s.sendEmailLink))
+	mux.HandleFunc("GET /auth/email/verify", s.confirmEmailLink)
+	mux.HandleFunc("POST /auth/email/verify", s.sameOrigin(s.verifyEmailLink))
 	mux.HandleFunc("GET /auth/x/login", s.login)
 	mux.HandleFunc("GET /auth/x/callback", s.callback)
 	mux.HandleFunc("POST /logout", s.sameOrigin(s.logout))
@@ -208,7 +215,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			delete(s.pending, k)
 		}
 	}
-	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: r.URL.Query().Get("plan"), owner: owner, expires: now.Add(10 * time.Minute)}
+	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: r.URL.Query().Get("plan"), owner: owner, email: s.emailIntent(r), expires: now.Add(10 * time.Minute)}
 	s.pendingMu.Unlock()
 	http.Redirect(w, r, s.OAuth.AuthURL(p), http.StatusFound)
 }
@@ -259,6 +266,10 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u.TokenExpiry = tok.Expiry
+	if pl.email != "" {
+		s.attachVerifiedEmail(&u, pl.email)
+		clearEmailIntent(w)
+	}
 	if err := s.Store.UpsertUser(u); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -316,7 +327,9 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u model.Us
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
-	u.Email = strings.TrimSpace(r.FormValue("email"))
+	if e := strings.TrimSpace(r.FormValue("email")); !strings.EqualFold(e, u.Email) {
+		u.Email, u.EmailVerified = e, false // a typed address isn't proof of ownership
+	}
 	u.Niche = strings.TrimSpace(r.FormValue("niche"))
 	if len(u.Niche) > 60 {
 		u.Niche = u.Niche[:60]

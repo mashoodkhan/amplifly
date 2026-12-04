@@ -90,10 +90,10 @@ const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><me
 <header class="top"><div class="w"><nav>
 <a class="logo" href="/"><img src="/favicon.svg" alt="" width="30" height="30">{{.Product}}</a>
 <div class="navlinks"><a href="/creators" class="opt">For creators</a><a href="/brands" class="opt">For brands</a><a href="/#pricing" class="opt">Pricing</a>
-{{if .User}}<a class="btn small cta" href="/app">Your reports</a>{{else}}<a class="btn small cta" href="/auth/x/login">Sign in with X</a>{{end}}
+{{if .User}}<a class="btn small cta" href="/app">Your reports</a>{{else}}<a class="btn small cta" href="/login">Sign in</a>{{end}}
 <details class="menu"><summary aria-label="Open menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>Menu</summary>
 <div class="menu-panel"><a href="/creators">For creators</a><a href="/brands">For brands</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a><a href="/check">Check an account</a>
-{{if .User}}<a class="btn" href="/app">Your reports</a>{{else}}<a class="btn" href="/auth/x/login">Sign in with X</a>{{end}}</div></details></div>
+{{if .User}}<a class="btn" href="/app">Your reports</a>{{else}}<a class="btn" href="/login">Sign in</a>{{end}}</div></details></div>
 </nav></div></header>`
 
 const layoutTop = pageHead + `<main class="w page">`

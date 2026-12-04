@@ -87,7 +87,7 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 {{else}}<p class="sub">Get a report every Friday.</p>` + pricingBlock + `{{end}}</div>
 
 <div class="card" style="margin:16px 0"><h3>Settings</h3><form method="post" action="/app/settings">
-<label>Email for Friday reports</label><input name="email" type="email" value="{{.User.Email}}" placeholder="you@example.com">
+<label>Email for Friday reports{{if .User.EmailVerified}} (verified, you can sign in with it){{end}}</label><input name="email" type="email" value="{{.User.Email}}" placeholder="you@example.com">
 <label>Your niche (used for trends)</label><input name="niche" value="{{.User.Niche}}" placeholder="e.g. devops, marketing, fitness">
 {{if .CompetitorSlots}}<label>Competitors to compare with (up to {{.CompetitorSlots}}, e.g. @levelsio, @swyx)</label><input name="competitors" value="{{range $i, $c := .User.Competitors}}{{if $i}}, {{end}}@{{$c}}{{end}}" placeholder="@handle, @handle">{{end}}
 <label>Timezone</label><input name="timezone" value="{{.User.Timezone}}">
@@ -106,7 +106,7 @@ var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<sect
 <h2>What we collect</h2><ul>
 <li><b>From X, with your permission (read-only):</b> your X user ID, username, display name, follower and following counts, account creation date, and your posts and replies from the period a report covers, with their metrics (impressions, likes, reposts, replies, bookmarks, profile clicks, link clicks).</li>
 <li><b>Access tokens</b> X gives us so we can read this data. They are stored encrypted.</li>
-<li><b>What you give us:</b> email address (optional, for report emails), timezone and niche.</li>
+<li><b>What you give us:</b> email address (optional, for report emails and email sign-in), timezone and niche. Sign-in links are single-use, expire in 15 minutes, and we keep only a one-way hash of them.</li>
 <li><b>Billing:</b> handled by Dodo Payments. We receive your customer and subscription IDs, plan and status, and the email you used at checkout. We never see or store your card details.</li>
 <li><b>A session cookie</b> to keep you signed in. We don't use advertising or tracking cookies.</li></ul>
 <h2>How we use it</h2><p>Only to make and deliver your reports, run your account and billing, prevent abuse, and provide support. We don't sell your data or use it for advertising.</p>
@@ -114,7 +114,7 @@ var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<sect
 <li><b>X Corp.</b> (X API): source of your data.</li>
 <li><b>xAI</b> (Grok API): receives your report statistics and the text of selected posts to write the explanations and post ideas.</li>
 <li><b>Dodo Payments:</b> payments, as Merchant of Record.</li>
-<li><b>Resend:</b> sends report emails.</li>
+<li><b>Resend:</b> sends report and sign-in emails.</li>
 <li><b>Our hosting provider:</b> stores the app's data.</li></ul>
 <h2>Sharing</h2><p>Reports are private by default. If you turn on sharing for a report, anyone with its link can view it until you turn sharing off.</p>
 <h2>How long we keep it</h2><p>Until you delete your account. Deleting your account removes your reports and data from our app immediately and disconnects X. Copies in backups are removed within 30 days. We may keep billing records where the law requires it.</p>

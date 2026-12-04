@@ -75,9 +75,12 @@ type User struct {
 	Username string `json:"username"`
 	Name     string `json:"name"`
 	Email    string `json:"email,omitempty"`
-	Timezone string `json:"timezone"` // IANA, e.g. Asia/Kolkata
-	Niche    string `json:"niche,omitempty"`
-	Plan     string `json:"plan"` // free | starter | creator | pro | agency
+	// EmailVerified: the user proved they own Email with a sign-in link. Only
+	// verified addresses can be used to sign in.
+	EmailVerified bool   `json:"email_verified,omitempty"`
+	Timezone      string `json:"timezone"` // IANA, e.g. Asia/Kolkata
+	Niche         string `json:"niche,omitempty"`
+	Plan          string `json:"plan"` // free | starter | creator | pro | agency
 	// OwnerID is set when this X account was added by an Agency customer.
 	// It has no billing of its own: its plan comes from the owner, and its
 	// reports are emailed to the owner.
