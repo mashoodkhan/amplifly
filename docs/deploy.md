@@ -42,7 +42,7 @@ Verify `amplifly.app` (DNS records), then `RESEND_API_KEY` and `EMAIL_FROM="Ampl
 - [ ] **Compare every number with X's own analytics** (impressions, likes, profile clicks). Note any mismatch.
 - [ ] Buy Creator with a Dodo test card. The plan changes to Creator on the dashboard within a minute.
 - [ ] Cancel in the billing portal. The plan stays until the period end shown on the dashboard.
-- [ ] Trigger a weekly report: `curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "https://amplifly.app/admin/run?user=<id>&window=weekly"`. It prints the cost per report, which should be under ~$1.10 on Creator.
+- [ ] Trigger a weekly report, on the server (admin is not public): `curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "http://127.0.0.1:8080/admin/run?user=<id>&window=weekly"`. It prints the cost per report, which should be under ~$1.10 on Creator.
 - [ ] Turn on sharing for a report and open the link in a private window.
 - [ ] Delete a test account. The subscription is cancelled in Dodo and the account is gone from X Connected apps.
 - [ ] Check the email arrives and isn't in spam.

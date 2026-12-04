@@ -1,8 +1,33 @@
+{
+	admin off
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-Via
+	}
+}
+
 amplifly.app {
+	import security
 	encode gzip
+
+	# Admin endpoints are not public. Use them from the server:
+	#   curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" http://127.0.0.1:8080/admin/...
+	@admin path /admin /admin/*
+	respond @admin 404
+
+	request_body {
+		max_size 1MB
+	}
 	reverse_proxy app:8080
 }
 
 www.amplifly.app {
+	import security
 	redir https://amplifly.app{uri} permanent
 }

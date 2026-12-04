@@ -5,13 +5,12 @@ variable "aws_profile" {
 }
 
 variable "aws_account_id" {
-  description = "Your personal 12-digit AWS account ID. Terraform refuses to run against any other account. Empty = no check."
+  description = "Your personal 12-digit AWS account ID. Terraform refuses to run against any other account."
   type        = string
-  default     = ""
 
   validation {
-    condition     = var.aws_account_id == "" || can(regex("^[0-9]{12}$", var.aws_account_id))
-    error_message = "aws_account_id must be 12 digits (aws sts get-caller-identity --profile amplifly), or empty."
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "aws_account_id must be 12 digits (aws sts get-caller-identity --profile amplifly)."
   }
 }
 
@@ -22,9 +21,21 @@ variable "region" {
 }
 
 variable "instance_type" {
-  description = "t3.small = 2 vCPU, 2 GB RAM (~$15/month on demand). Enough for the first few hundred users."
+  description = "t4g.small = 2 vCPU, 2 GB RAM, ARM (Graviton), $0.0112/h in Mumbai, half the price of t3.small. Use t3.small for x86."
   type        = string
-  default     = "t3.small"
+  default     = "t4g.small"
+}
+
+variable "termination_protection" {
+  description = "Blocks accidental deletion of the server. Set false and apply before terraform destroy."
+  type        = bool
+  default     = true
+}
+
+variable "snapshot_retain_days" {
+  description = "Daily EBS snapshots to keep."
+  type        = number
+  default     = 7
 }
 
 variable "root_volume_gb" {
@@ -48,13 +59,14 @@ variable "ssh_public_key_path" {
 }
 
 variable "ssh_allowed_cidr" {
-  description = "Who may SSH in: your IPv4 address as x.x.x.x/32 (curl -4 ifconfig.me). 0.0.0.0/0 allows anyone to try."
+  description = "Break-glass only. Empty (default) = port 22 closed; you connect through SSM. To open temporarily: your IPv4 as x.x.x.x/32."
   type        = string
+  default     = ""
 
   validation {
-    # cidrnetmask only accepts IPv4, so this also rejects IPv6 addresses.
-    condition     = can(cidrnetmask(var.ssh_allowed_cidr))
-    error_message = "ssh_allowed_cidr must be IPv4 like 49.37.10.20/32. Get it with: curl -4 ifconfig.me"
+    # cidrnetmask only accepts IPv4, so this also rejects IPv6. 0.0.0.0/0 is refused outright.
+    condition     = var.ssh_allowed_cidr == "" || (can(cidrnetmask(var.ssh_allowed_cidr)) && endswith(var.ssh_allowed_cidr, "/32"))
+    error_message = "ssh_allowed_cidr must be empty or a single IPv4 like 49.37.10.20/32 (curl -4 ifconfig.me)."
   }
 }
 
