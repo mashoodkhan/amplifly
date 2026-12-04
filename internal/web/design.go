@@ -264,8 +264,8 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 <div class="w">
   <div class="hero-copy">
     {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
-    <h1>Every Friday, find out what's working.</h1>
-    <p class="lede">{{.Product}} reads your posts and replies, then sends you a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
+    <h1>Weekly analytics reports for creators.</h1>
+    <p class="lede">Every Friday, {{.Product}} reads your posts and replies, then sends you a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
     <div class="ctas"><a class="btn" href="/auth/x/login">Get my free report</a><a class="btn ghost" href="/sample">See a sample report</a></div>
     <p class="fine">Starting with X, more platforms soon. Read-only: we never post anything for you.</p>
   </div>
