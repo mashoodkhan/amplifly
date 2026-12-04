@@ -29,7 +29,7 @@ a:hover{text-decoration-color:var(--sky)}
 
 /* type */
 h1,h2{font-family:var(--display);font-weight:400;letter-spacing:.003em;margin:0}
-h1{font-size:clamp(58px,8.6vw,118px);line-height:.92}
+h1{font-size:clamp(50px,8vw,108px);line-height:.92}
 h2{font-size:clamp(38px,4.8vw,60px);line-height:.98;margin-bottom:14px}
 h3{font-size:19px;line-height:1.3;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
 .sub{color:var(--sub)}
@@ -65,7 +65,19 @@ footer.site{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--sub
 footer.site nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:10px}
 footer.site a{text-decoration:none}footer.site a:hover{text-decoration:underline}
 
-@media(max-width:860px){.g3,.g4{grid-template-columns:1fr}.navlinks .opt{display:none}}
+/* mobile menu */
+.menu{display:none;position:relative}
+.top .menu{border:0;padding:0}
+.menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:7px 12px;border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.menu summary::-webkit-details-marker{display:none}
+.top .menu summary:after{content:none}
+.burger{display:grid;gap:3px}.burger i{display:block;width:16px;height:2px;background:var(--ink);border-radius:2px}
+.menu-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:50;min-width:240px;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:8px;box-shadow:0 18px 40px -18px rgba(15,40,70,.45)}
+.menu-panel a{display:block;padding:12px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px}
+.menu-panel a:hover{background:var(--tint)}
+.menu-panel .btn{display:flex;margin-top:6px;color:#fff}
+@media(max-width:860px){.g3,.g4{grid-template-columns:1fr}.navlinks .opt{display:none}.menu{display:block}.navlinks{gap:10px}}
+@media(max-width:440px){.navlinks .cta{display:none}.w{padding:0 18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `
 
@@ -77,8 +89,11 @@ const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><me
 <style>` + baseCSS + `</style></head><body class="{{.BodyClass}}">
 <header class="top"><div class="w"><nav>
 <a class="logo" href="/"><img src="/favicon.svg" alt="" width="30" height="30">{{.Product}}</a>
-<div class="navlinks">{{if .User}}<a href="/check" class="opt">Check an account</a><a class="btn small" href="/app">Your reports</a>
-{{else}}<a href="/check" class="opt">Check an account</a><a href="/sample" class="opt">Sample report</a><a href="/#pricing" class="opt">Pricing</a><a class="btn small" href="/auth/x/login">Sign in with X</a>{{end}}</div>
+<div class="navlinks"><a href="/creators" class="opt">For creators</a><a href="/brands" class="opt">For brands</a><a href="/#pricing" class="opt">Pricing</a>
+{{if .User}}<a class="btn small cta" href="/app">Your reports</a>{{else}}<a class="btn small cta" href="/auth/x/login">Sign in with X</a>{{end}}
+<details class="menu"><summary aria-label="Open menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>Menu</summary>
+<div class="menu-panel"><a href="/creators">For creators</a><a href="/brands">For brands</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a><a href="/check">Check an account</a>
+{{if .User}}<a class="btn" href="/app">Your reports</a>{{else}}<a class="btn" href="/auth/x/login">Sign in with X</a>{{end}}</div></details></div>
 </nav></div></header>`
 
 const layoutTop = pageHead + `<main class="w page">`
@@ -143,7 +158,7 @@ const homeCSS = `<style>
 @keyframes ping{0%{opacity:.7;transform:scale(.6)}100%{opacity:0;transform:scale(2.6)}}
 .hero .w{display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:end}
 .hero-copy{padding:24px 0 72px}
-.hero h1{margin-bottom:24px}
+.hero h1{margin-bottom:24px;font-size:clamp(46px,6.4vw,90px);line-height:.96}
 .hero .lede{margin:0 0 30px}
 .hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
 .hero .fine{font-size:14px;color:var(--sub)}
@@ -264,8 +279,8 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 <div class="w">
   <div class="hero-copy">
     {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
-    <h1>Weekly analytics reports for creators.</h1>
-    <p class="lede">Every Friday, {{.Product}} reads your posts and replies, then sends you a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
+    <h1>We help creators and brands grow with analytics.</h1>
+    <p class="lede">Every Friday, {{.Product}} reads your posts and replies, then sends a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
     <div class="ctas"><a class="btn" href="/auth/x/login">Get my free report</a><a class="btn ghost" href="/sample">See a sample report</a></div>
     <p class="fine">Starting with X, more platforms soon. Read-only: we never post anything for you.</p>
   </div>

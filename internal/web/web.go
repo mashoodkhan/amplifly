@@ -62,6 +62,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /fonts/dmsans.woff", serveAsset(fontDMSans, "font/woff"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /sample", s.sampleReport)
+	mux.HandleFunc("GET /creators", s.creators)
+	mux.HandleFunc("GET /brands", s.brands)
 	mux.HandleFunc("GET /check", s.check)
 	mux.HandleFunc("GET /privacy", s.privacy)
 	mux.HandleFunc("GET /terms", s.terms)
