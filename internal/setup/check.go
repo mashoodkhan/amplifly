@@ -194,7 +194,7 @@ func (c *Checker) x(ctx context.Context) {
 		c.add(OK, a, "X_CLIENT_SECRET set", "")
 	}
 	if cfg.XBearerToken == "" {
-		c.add(Warn, a, "X_BEARER_TOKEN not set: the free account checker (/check) is off", "Keys and tokens → Bearer Token")
+		c.add(Warn, a, "X_BEARER_TOKEN not set: campaign reports read posts with each user's own token instead", "Keys and tokens → Bearer Token")
 		return
 	}
 	code, body, err := c.get(ctx, strings.TrimRight(c.XBase, "/")+"/users/by/username/XDevelopers", cfg.XBearerToken, nil)

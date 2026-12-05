@@ -167,6 +167,11 @@ var checkTmpl = template.Must(template.New("check").Funcs(template.FuncMap{"int"
 
 // GET /check?u=handle
 func (s *Server) check(w http.ResponseWriter, r *http.Request) {
+	if !s.Cfg.CheckerEnabled {
+		// Off: every analysis needs sign-in, so X is only paid for real sign-ups.
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
 	d := struct {
 		pageData
 		Handle, Notice string

@@ -45,6 +45,7 @@ type pageData struct {
 	Free                                 plans.Limits
 	Notice                               string
 	Billing                              bool
+	CheckerOn                            bool // free account checker is on
 	Packs                                []plans.Pack
 	PacksOn                              bool // credit packs can be bought
 	Year                                 int
@@ -55,7 +56,8 @@ type pageData struct {
 func (s *Server) data(r *http.Request) pageData {
 	d := pageData{Product: s.Cfg.ProductName, Support: s.Cfg.SupportEmail, LegalName: s.Cfg.LegalName,
 		Country: s.Cfg.LegalCountry, Updated: "December 5, 2026", Plans: planCards(), Agency: agencyCard(), Free: plans.Get("free"),
-		Billing: s.Cfg.BillingEnabled(), Packs: plans.Packs, Year: time.Now().Year()}
+		Billing: s.Cfg.BillingEnabled(), Packs: plans.Packs, Year: time.Now().Year(),
+		CheckerOn: s.Cfg.CheckerEnabled && s.Cfg.XBearerToken != ""}
 	d.PacksOn = d.Billing && len(s.Cfg.DodoPackFor) == len(plans.Packs)
 	if u, ok := s.currentUser(r); ok {
 		d.User = &u

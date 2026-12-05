@@ -57,7 +57,7 @@ section_x() {
   echo; echo "X  (developer.x.com → your app → Keys and tokens)"
   ask X_CLIENT_ID     "OAuth 2.0 Client ID" plain
   ask X_CLIENT_SECRET "OAuth 2.0 Client Secret (Enter to skip for a public client)"
-  ask X_BEARER_TOKEN  "Bearer Token (turns on the free /check page)"
+  ask X_BEARER_TOKEN  "Bearer Token (reads creator posts for campaign reports)"
   local base; base=$(get_env BASE_URL)
   set_env X_REDIRECT_URL "${base%/}/auth/x/callback"
 }

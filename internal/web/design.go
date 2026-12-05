@@ -97,14 +97,14 @@ const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><me
 <div class="navlinks"><a href="/creators" class="opt">For creators</a><a href="/brands" class="opt">For brands</a><a href="/#pricing" class="opt">Pricing</a>
 {{if .User}}<a class="btn small cta" href="/app">Your reports</a>{{else}}<a class="btn small cta" href="/login">Sign in</a>{{end}}
 <details class="menu"><summary aria-label="Open menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>Menu</summary>
-<div class="menu-panel"><a href="/creators">For creators</a><a href="/brands">For brands</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a><a href="/check">Check an account</a>
+<div class="menu-panel"><a href="/creators">For creators</a><a href="/brands">For brands</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a>{{if .CheckerOn}}<a href="/check">Check an account</a>{{end}}
 {{if .User}}<a class="btn" href="/app">Your reports</a>{{else}}<a class="btn" href="/login">Sign in</a>{{end}}</div></details></div>
 </nav></div></header>`
 
 const layoutTop = pageHead + `<main class="w page">`
 
 const layoutBottom = `</main>
-<footer class="site"><div class="w"><nav><a href="/check">Free account checker</a><a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a></nav>
+<footer class="site"><div class="w"><nav>{{if .CheckerOn}}<a href="/check">Free account checker</a>{{end}}<a href="/sample">Sample report</a><a href="/#pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:{{.Support}}">Support</a></nav>
 <div>© {{.Year}} {{.LegalName}}. {{.Product}} is not affiliated with X Corp. or xAI.</div></div></footer>
 <script>try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;document.querySelectorAll('a[href^="/auth/x/login"]').forEach(function(a){a.href+=(a.href.indexOf('?')<0?'?':'&')+'tz='+encodeURIComponent(tz)})}catch(e){}</script>
 </body></html>`

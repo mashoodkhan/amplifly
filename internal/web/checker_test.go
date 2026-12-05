@@ -13,9 +13,33 @@ import (
 	"amplifly/internal/xapi"
 )
 
+func TestCheckerOffByDefault(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.Cfg.XBearerToken = "app-token"
+	resp := getNoFollow(t, app.URL+"/check?u=someone")
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("checker should be off by default, got %d", resp.StatusCode)
+	}
+	if _, body := getPage(t, app.URL+"/"); strings.Contains(body, `href="/check"`) {
+		t.Fatal("checker link shown while it's off")
+	}
+}
+
+func getNoFollow(t *testing.T, u string) *http.Response {
+	t.Helper()
+	resp, err := noRedirect().Get(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp
+}
+
 func TestChecker(t *testing.T) {
 	s, app, _, done := setup(t)
 	defer done()
+	s.Cfg.CheckerEnabled = true
 	var calls int32
 	recent := time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)
 	xs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

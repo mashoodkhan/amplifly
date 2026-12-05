@@ -57,6 +57,8 @@ exactly what's wrong if anything is. Run it again any time to change one key (ch
 
 The check also runs on its own: `docker compose exec app /server check`.
 
+The free no-sign-in account checker (/check) is **off** by default, so X is only paid for people who sign in. To turn it on later: add `CHECKER_ENABLED=true` to `.env` and run `docker compose up -d` (each check costs about $0.11; `CHECKER_DAILY_LIMIT` caps the day).
+
 ## 3. Test (about 20 minutes)
 
 - [ ] Sign in with @fromcodetocloud. The first report appears within a minute.
