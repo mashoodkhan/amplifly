@@ -3,13 +3,16 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"amplifly/internal/billing"
+	"amplifly/internal/credits"
 	"amplifly/internal/model"
+	"amplifly/internal/plans"
 	"amplifly/internal/store"
 )
 
@@ -41,6 +44,38 @@ func (s *Server) checkout(w http.ResponseWriter, r *http.Request, u model.User) 
 	if err != nil {
 		s.Log.Error("create checkout", "user", u.Username, "err", err)
 		http.Redirect(w, r, "/app?checkout=error", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, link, http.StatusSeeOther)
+}
+
+// POST /billing/credits  (form: pack=credits10|credits50|credits200)
+// One-time checkout for a credit pack. Credits are added by the
+// payment.succeeded webhook, never by the redirect.
+func (s *Server) buyCredits(w http.ResponseWriter, r *http.Request, u model.User) {
+	if s.Billing == nil {
+		http.Error(w, "billing is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if u.OwnerID != "" {
+		http.Error(w, "this account is managed by an agency; the agency account buys credits", http.StatusBadRequest)
+		return
+	}
+	pack, ok := plans.PackByKey(r.FormValue("pack"))
+	productID := s.Cfg.DodoPackFor[pack.Key]
+	if !ok || productID == "" {
+		http.Error(w, "unknown credit pack", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	link, err := s.Billing.CreateCheckout(ctx, billing.CheckoutInput{
+		ProductID: productID, UserID: u.ID, Email: u.Email, Name: u.Name, Pack: pack.Key,
+		CustomerID: u.DodoCustomerID, ReturnURL: s.Cfg.BaseURL + "/app/campaigns?credits=processing",
+	})
+	if err != nil {
+		s.Log.Error("create credits checkout", "user", u.Username, "err", err)
+		http.Redirect(w, r, "/app/campaigns?credits=error", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, link, http.StatusSeeOther)
@@ -80,8 +115,23 @@ func (s *Server) dodoWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	if !strings.HasPrefix(ev.Type, "subscription.") {
-		w.WriteHeader(http.StatusOK) // payments, refunds etc.: nothing to change
+	switch {
+	case ev.Type == "payment.succeeded" || ev.Type == "refund.succeeded":
+		var err error
+		if ev.Type == "payment.succeeded" {
+			err = s.applyPayment(ev)
+		} else {
+			err = s.applyRefund(ev)
+		}
+		if err != nil {
+			s.Log.Error("apply "+ev.Type, "err", err)
+			http.Error(w, "retry later", http.StatusInternalServerError) // Dodo retries
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		return
+	case !strings.HasPrefix(ev.Type, "subscription."):
+		w.WriteHeader(http.StatusOK) // other events: nothing to change
 		return
 	}
 	var sub billing.Subscription
@@ -131,6 +181,114 @@ func (s *Server) applySubscription(ev billing.Event, sub billing.Subscription) e
 	}
 	s.Log.Info("plan updated", "user", u.Username, "type", ev.Type, "status", sub.Status, "plan", u.Plan, "ends", u.PlanEndsAt)
 	return s.Store.UpsertUser(u)
+}
+
+// packCredits maps credit-pack product ids and pack keys to credits.
+func (s *Server) packCredits() (byProduct, byKey map[string]int) {
+	byProduct, byKey = map[string]int{}, map[string]int{}
+	for _, p := range plans.Packs {
+		byKey[p.Key] = p.Credits
+		if id := s.Cfg.DodoPackFor[p.Key]; id != "" {
+			byProduct[id] = p.Credits
+		}
+	}
+	return byProduct, byKey
+}
+
+// applyPayment adds the credits a pack payment bought. Payments for
+// subscriptions buy nothing here. Safe to receive twice.
+func (s *Server) applyPayment(ev billing.Event) error {
+	var p billing.Payment
+	if err := json.Unmarshal(ev.Data, &p); err != nil {
+		s.Log.Warn("bad payment payload", "err", err)
+		return nil // retrying won't fix it
+	}
+	if p.Status != "" && p.Status != "succeeded" {
+		return nil
+	}
+	n := p.Credits(s.packCredits())
+	if n == 0 || p.PaymentID == "" {
+		return nil
+	}
+	cs, ok := s.Store.(store.Credits)
+	if !ok {
+		return errors.New("store has no credits")
+	}
+	s.billingMu.Lock()
+	defer s.billingMu.Unlock()
+	u, ok, err := s.findPaymentUser(p)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.Log.Warn("credit payment for unknown or deleted user", "payment", p.PaymentID)
+		return nil
+	}
+	added := false
+	err = cs.UpdateCredits(u.ID, func(l *credits.Ledger) error {
+		if l.HasPayment(p.PaymentID) {
+			return nil
+		}
+		l.AddPurchase("g_"+p.PaymentID, p.PaymentID, n, time.Now())
+		added = true
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if added {
+		s.Log.Info("credits added", "user", u.Username, "credits", n, "payment", p.PaymentID)
+		if u.DodoCustomerID == "" && p.Customer.CustomerID != "" {
+			u.DodoCustomerID = p.Customer.CustomerID
+			if u.Email == "" {
+				u.Email = p.Customer.Email
+			}
+			return s.Store.UpsertUser(u)
+		}
+	}
+	return nil
+}
+
+// applyRefund removes the unspent credits of a refunded pack payment.
+func (s *Server) applyRefund(ev billing.Event) error {
+	var rf billing.Refund
+	if err := json.Unmarshal(ev.Data, &rf); err != nil || rf.PaymentID == "" {
+		return nil
+	}
+	if rf.Status != "" && rf.Status != "succeeded" {
+		return nil
+	}
+	cs, ok := s.Store.(store.Credits)
+	if !ok {
+		return nil
+	}
+	s.billingMu.Lock()
+	defer s.billingMu.Unlock()
+	uid, ok := cs.CreditPaymentOwner(rf.PaymentID)
+	if !ok {
+		return nil // not a credit pack (or already gone)
+	}
+	removed := 0
+	err := cs.UpdateCredits(uid, func(l *credits.Ledger) error {
+		removed = l.RevokePayment(rf.PaymentID)
+		return nil
+	})
+	if err == nil {
+		s.Log.Info("credits removed after refund", "user_id", uid, "credits", removed, "payment", rf.PaymentID)
+	}
+	return err
+}
+
+// findPaymentUser matches by the user id in checkout metadata, then by Dodo customer id.
+func (s *Server) findPaymentUser(p billing.Payment) (model.User, bool, error) {
+	if id := p.UserID(); id != "" {
+		return s.Store.GetUser(id)
+	}
+	return s.findBillingUser(billing.Subscription{Customer: struct {
+		CustomerID string `json:"customer_id"`
+		Email      string `json:"email"`
+		Name       string `json:"name"`
+	}{CustomerID: p.Customer.CustomerID}})
 }
 
 // findBillingUser matches by the user id we put in checkout metadata, then by Dodo customer id.

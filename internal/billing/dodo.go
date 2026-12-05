@@ -84,6 +84,7 @@ type CheckoutInput struct {
 	Name       string
 	CustomerID string // reuse an existing Dodo customer if we have one
 	ReturnURL  string
+	Pack       string // credit pack key for one-time purchases, stored in metadata
 }
 
 // CreateCheckout returns the hosted checkout URL.
@@ -92,6 +93,9 @@ func (c *Client) CreateCheckout(ctx context.Context, in CheckoutInput) (string, 
 		"product_cart": []map[string]any{{"product_id": in.ProductID, "quantity": 1}},
 		"return_url":   in.ReturnURL,
 		"metadata":     map[string]any{"user_id": in.UserID},
+	}
+	if in.Pack != "" {
+		body["metadata"].(map[string]any)["pack"] = in.Pack
 	}
 	switch {
 	case in.CustomerID != "":
@@ -169,6 +173,59 @@ func (s Subscription) UserID() string {
 		return v
 	}
 	return ""
+}
+
+// Payment holds the fields we use from a Payment payload (payment.succeeded).
+type Payment struct {
+	PayloadType    string         `json:"payload_type"`
+	PaymentID      string         `json:"payment_id"`
+	Status         string         `json:"status"`
+	SubscriptionID string         `json:"subscription_id"`
+	Metadata       map[string]any `json:"metadata"`
+	ProductCart    []struct {
+		ProductID string `json:"product_id"`
+		Quantity  int    `json:"quantity"`
+	} `json:"product_cart"`
+	Customer struct {
+		CustomerID string `json:"customer_id"`
+		Email      string `json:"email"`
+	} `json:"customer"`
+}
+
+// UserID returns the user id we put in checkout metadata.
+func (p Payment) UserID() string {
+	if v, ok := p.Metadata["user_id"].(string); ok {
+		return v
+	}
+	return ""
+}
+
+// Credits returns how many campaign credits a payment bought. byProduct maps
+// credit-pack product ids to credits. If Dodo leaves the cart out, the pack
+// key we put in checkout metadata is used (byKey maps pack keys to credits).
+// Subscription payments buy no credits.
+func (p Payment) Credits(byProduct, byKey map[string]int) int {
+	if p.SubscriptionID != "" {
+		return 0
+	}
+	n := 0
+	for _, item := range p.ProductCart {
+		q := max(item.Quantity, 1)
+		n += byProduct[item.ProductID] * q
+	}
+	if len(p.ProductCart) == 0 {
+		if k, ok := p.Metadata["pack"].(string); ok {
+			n = byKey[k]
+		}
+	}
+	return n
+}
+
+// Refund holds the fields we use from a Refund payload (refund.succeeded).
+type Refund struct {
+	RefundID  string `json:"refund_id"`
+	PaymentID string `json:"payment_id"`
+	Status    string `json:"status"`
 }
 
 var ErrBadSignature = errors.New("dodo webhook: invalid signature")

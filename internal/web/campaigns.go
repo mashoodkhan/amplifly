@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"amplifly/internal/campaign"
+	"amplifly/internal/credits"
 	"amplifly/internal/model"
 	"amplifly/internal/plans"
 	"amplifly/internal/store"
@@ -73,23 +74,35 @@ var campaignsTmpl = template.Must(template.New("campaigns").Parse(layoutTop + `
 <h2>Campaign reports</h2>
 <p class="sub">Paste the links to your creators' posts. We read every post, compare it with that creator's usual reach, read the replies and quotes, and tell you who to book again and what to pay.</p>
 
-{{if not .Limit}}
-<div class="card" style="margin:16px 0"><h3>Included with Pro and Agency</h3>
-<p class="sub">Pro includes {{.ProPosts}} campaign posts a month. Agency includes {{.AgencyPosts}}, plus your own logo on reports.</p>
-<p><a class="btn" href="/app?upgrade=agency">See Agency</a> <a class="btn ghost" href="/app?upgrade=pro">See Pro</a></p></div>
+{{if .Managed}}
+<div class="card" style="margin:16px 0"><h3>Run campaign reports from the agency account</h3>
+<p class="sub">This account is managed on an Agency plan, so campaign reports are made from the agency's own account.</p></div>
+{{else}}
+{{if not .CanRun}}
+<div class="card" style="margin:16px 0"><h3>Pay per post, or get posts every month</h3>
+<p class="sub">Buy credits to make a campaign report on any plan: one credit covers one creator post, and credits last 12 months. Or get {{.ProPosts}} posts a month with Pro, or {{.AgencyPosts}} with Agency plus your own logo on reports.</p>
+<p><a class="btn ghost" href="/app?upgrade=agency">See Agency</a> <a class="btn ghost" href="/app?upgrade=pro">See Pro</a></p></div>
 {{else}}
 <div class="card" style="margin:16px 0"><h3>New campaign report</h3>
-<p class="sub">{{.Used}} of {{.Limit}} campaign posts used this month (resets on the 1st).</p>
+<p class="sub">{{if .Limit}}{{.Used}} of {{.Limit}} plan posts used this month (resets on the 1st).{{end}}{{if .Balance}} {{.Balance}} credits left{{with .Expiry}}, {{.}}{{end}}.{{end}}</p>
 {{if .Left}}<form method="post" action="/app/campaigns">
 <label for="cname">Campaign name</label><input id="cname" name="name" required maxlength="80" placeholder="e.g. Ledgerly launch, December">
 <label for="cbrand">Brand promoted <span class="sub">(optional)</span></label><input id="cbrand" name="brand" maxlength="60" placeholder="e.g. Ledgerly">
 <label for="clinks">Post links, one per line, with what you paid (optional)</label>
 <textarea id="clinks" name="links" rows="7" required placeholder="https://x.com/devsarah/status/1866... $600
 https://x.com/aibuilder/status/1866... $1200"></textarea>
-<p class="sub">Up to {{.MaxPosts}} posts, and you have {{.Left}} left this month. Run it within 7 days of posting: after that X won't show the replies.</p>
+<p class="sub">Up to {{.MaxPosts}} posts per report. You can analyse {{.Left}} more{{if and .Limit .Balance}}: plan posts are used first, then credits{{end}}. Run it within 7 days of posting: after that X won't show the replies.</p>
 <p><button class="btn">Make the report</button></p></form>
-{{else}}<p class="sub">You've used this month's campaign posts. They reset on the 1st.</p>{{end}}
+{{else}}<p class="sub">You've used this month's plan posts. Buy credits below to keep going, or wait for the 1st.</p>{{end}}
 </div>
+{{end}}
+
+{{if .PacksOn}}<div class="card" style="margin:16px 0" id="credits"><h3>Buy credits</h3>
+<p class="sub">One credit covers one creator post. Credits last 12 months, and a report that fails gives them back.</p>
+<div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} posts</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a post</span>
+<form method="post" action="/billing/credits"><button class="btn ghost small" name="pack" value="{{.Key}}">Buy {{.Credits}} credits</button></form></div>{{end}}</div>
+</div>{{end}}
+{{end}}
 
 <div class="card" style="margin:16px 0"><h3>Your campaigns</h3>
 {{range .Campaigns}}<div style="border-top:1px solid var(--line);padding:12px 0">
@@ -98,7 +111,6 @@ https://x.com/aibuilder/status/1866... $1200"></textarea>
   <form method="post" action="/c/{{.ID}}/delete" style="margin-top:6px" onsubmit="return confirm('Delete this campaign report?')"><button class="btn ghost small">Delete</button></form>
 </div>{{else}}<p class="sub">No campaign reports yet.</p>{{end}}
 </div>
-{{end}}
 
 {{if .WhiteLabel}}
 <div class="card" style="margin:16px 0"><h3>Your branding</h3>
@@ -113,15 +125,47 @@ https://x.com/aibuilder/status/1866... $1200"></textarea>
 {{end}}
 </section>` + layoutBottom))
 
+// campaignBudget is what a user can spend on campaign posts right now.
+type campaignBudget struct {
+	Limit, Used, PlanLeft, Balance int
+	Expiry                         string // "12 expire on Mar 3, 2027"
+}
+
+func (b campaignBudget) Left() int { return b.PlanLeft + b.Balance }
+
+func (s *Server) budget(u model.User, now time.Time) campaignBudget {
+	b := campaignBudget{Limit: s.campaignLimits(u).CampaignPosts}
+	if cs, ok := s.campaignStore(); ok {
+		b.Used = cs.CampaignPostsSince(u.ID, monthStart(now))
+	}
+	b.PlanLeft = max(b.Limit-b.Used, 0)
+	if u.OwnerID != "" {
+		return b
+	}
+	if cr, ok := s.Store.(store.Credits); ok {
+		if l, err := cr.GetCredits(u.ID); err == nil {
+			b.Balance = l.Balance(now)
+			if at, n := l.NextExpiry(now); n > 0 && at.Before(now.AddDate(0, 2, 0)) {
+				b.Expiry = fmt.Sprintf("%d expire on %s", n, at.Format("Jan 2, 2006"))
+			}
+		}
+	}
+	return b
+}
+
 func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.User) {
 	lim := s.campaignLimits(u)
+	b := s.budget(u, time.Now())
 	view := struct {
 		pageData
-		Limit, Used, Left, MaxPosts, ProPosts, AgencyPosts int
-		Campaigns                                          []campaignRow
-		WhiteLabel                                         bool
-		Color                                              string
-	}{pageData: s.data(r), Limit: lim.CampaignPosts, MaxPosts: campaign.MaxPosts,
+		Limit, Used, Left, Balance, MaxPosts, ProPosts, AgencyPosts int
+		Expiry                                                      string
+		Managed, CanRun                                             bool
+		Campaigns                                                   []campaignRow
+		WhiteLabel                                                  bool
+		Color                                                       string
+	}{pageData: s.data(r), Limit: b.Limit, Used: b.Used, Left: b.Left(), Balance: b.Balance, Expiry: b.Expiry,
+		MaxPosts: campaign.MaxPosts, Managed: u.OwnerID != "", CanRun: u.OwnerID == "" && (b.Limit > 0 || b.Balance > 0),
 		ProPosts: plans.Get("pro").CampaignPosts, AgencyPosts: plans.Get("agency").CampaignPosts,
 		WhiteLabel: lim.WhiteLabel, Color: "#1D9BF0"}
 	if u.Brand != nil {
@@ -130,7 +174,6 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 		}
 	}
 	if cs, ok := s.campaignStore(); ok {
-		view.Used = cs.CampaignPostsSince(u.ID, monthStart(time.Now()))
 		list, _ := cs.ListCampaigns(u.ID)
 		for _, c := range list {
 			row := campaignRow{Campaign: c}
@@ -140,12 +183,17 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 			view.Campaigns = append(view.Campaigns, row)
 		}
 	}
-	view.Left = max(view.Limit-view.Used, 0)
 	switch r.URL.Query().Get("saved") {
 	case "brand":
 		view.Notice = "Branding saved. It shows on campaign reports and your client accounts' reports."
 	case "deleted":
 		view.Notice = "Campaign report deleted."
+	}
+	switch r.URL.Query().Get("credits") {
+	case "processing":
+		view.Notice = "Thanks for your payment. Your credits show here within a minute: refresh the page if they're not here yet."
+	case "error":
+		view.Notice = "We couldn't open checkout. Try again in a minute, or email " + s.Cfg.SupportEmail + "."
 	}
 	campaignsTmpl.Execute(w, view)
 }
@@ -162,8 +210,7 @@ func compactViews(n int64) string {
 
 func (s *Server) createCampaign(w http.ResponseWriter, r *http.Request, u model.User) {
 	cs, ok := s.campaignStore()
-	lim := s.campaignLimits(u)
-	if !ok || lim.CampaignPosts == 0 {
+	if !ok || u.OwnerID != "" {
 		http.Redirect(w, r, "/app/campaigns", http.StatusSeeOther)
 		return
 	}
@@ -177,8 +224,6 @@ func (s *Server) createCampaign(w http.ResponseWriter, r *http.Request, u model.
 		name = "Campaign " + time.Now().UTC().Format("Jan 2")
 	}
 	entries, bad := campaign.ParseLinks(r.FormValue("links"))
-	used := cs.CampaignPostsSince(u.ID, monthStart(time.Now()))
-	left := lim.CampaignPosts - used
 	switch {
 	case len(entries) == 0:
 		s.message(w, r, http.StatusBadRequest, "No post links found", "Paste links like https://x.com/name/status/123..., one per line. Go back and try again.")
@@ -190,14 +235,50 @@ func (s *Server) createCampaign(w http.ResponseWriter, r *http.Request, u model.
 	case len(entries) > campaign.MaxPosts:
 		s.message(w, r, http.StatusBadRequest, "Too many posts", fmt.Sprintf("One report takes up to %d posts. Split the campaign into two reports.", campaign.MaxPosts))
 		return
-	case len(entries) > left:
-		s.message(w, r, http.StatusBadRequest, "Not enough campaign posts left",
-			fmt.Sprintf("This report has %d posts and you have %d left this month. Remove some links, or wait for the 1st.", len(entries), max(left, 0)))
+	}
+
+	// Check and spend under one lock, so two quick submits can't both use the
+	// last plan posts or credits.
+	s.campaignMu.Lock()
+	now := time.Now()
+	b := s.budget(u, now)
+	if b.Limit == 0 && b.Balance == 0 {
+		s.campaignMu.Unlock()
+		http.Redirect(w, r, "/app/campaigns", http.StatusSeeOther)
+		return
+	}
+	if len(entries) > b.Left() {
+		s.campaignMu.Unlock()
+		s.message(w, r, http.StatusBadRequest, "Not enough posts left",
+			fmt.Sprintf("This report has %d posts and you can analyse %d more right now. Remove some links, or buy credits on the campaign reports page.", len(entries), b.Left()))
 		return
 	}
 	c := &campaign.Campaign{ID: newCampaignID(), OwnerID: u.ID, Name: name, Brand: clip(r.FormValue("brand"), 60),
-		Entries: entries, Status: campaign.StatusRunning, CreatedAt: time.Now().UTC()}
-	if err := cs.SaveCampaign(c); err != nil {
+		Entries: entries, Status: campaign.StatusRunning, CreatedAt: now.UTC()}
+	if need := len(entries) - b.PlanLeft; need > 0 {
+		cr, ok := s.Store.(store.Credits)
+		if !ok {
+			s.campaignMu.Unlock()
+			http.Error(w, "credits unavailable", http.StatusInternalServerError)
+			return
+		}
+		err := cr.UpdateCredits(u.ID, func(l *credits.Ledger) error {
+			used, err := l.Spend(need, now)
+			c.CreditsUsed = used
+			return err
+		})
+		if err != nil {
+			s.campaignMu.Unlock()
+			s.message(w, r, http.StatusBadRequest, "Not enough credits", "Your credit balance changed. Go back, check it and try again.")
+			return
+		}
+	}
+	err := cs.SaveCampaign(c)
+	if err != nil {
+		store.RefundCampaign(s.Store, c, now)
+	}
+	s.campaignMu.Unlock()
+	if err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)
 		return
 	}
@@ -301,6 +382,13 @@ func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request, u model.
 	if c.Status == campaign.StatusRunning && time.Since(c.CreatedAt) < 10*time.Minute {
 		s.message(w, r, http.StatusConflict, "Still being made", "Wait until the report is finished, then delete it.")
 		return
+	}
+	if c.Status == campaign.StatusRunning {
+		// Never finished (e.g. the server restarted): give its credits back.
+		if err := store.RefundCampaign(s.Store, c, time.Now()); err != nil {
+			http.Error(w, "could not refund credits, try again", http.StatusInternalServerError)
+			return
+		}
 	}
 	if err := cs.DeleteCampaign(c.ID); err != nil {
 		http.Error(w, "could not delete", http.StatusInternalServerError)

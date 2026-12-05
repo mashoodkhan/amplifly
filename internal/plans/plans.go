@@ -19,6 +19,7 @@
 package plans
 
 import (
+	"fmt"
 	"time"
 
 	"amplifly/internal/model"
@@ -114,4 +115,42 @@ var PriceUSD = map[string][2]int{
 	"creator": {12, 120},
 	"pro":     {24, 240},
 	"agency":  {49, 490},
+}
+
+// Pack is a one-time credit pack: 1 credit = 1 creator post in a campaign
+// report, on any plan. Credits last 12 months (see internal/credits).
+//
+// Worst case per credit: campaign.ReadsPerPost (56) post reads = $0.28, plus
+// one user read and a share of comment labelling, about $0.32. After payment
+// fees and 20% sales tax (worst case), each pack keeps a margin of 60% or more
+// (python3 tools/margin.py). Keep prices in sync with the Dodo products.
+type Pack struct {
+	Key      string // used in forms and Dodo metadata, e.g. "credits50"
+	Credits  int
+	PriceUSD int
+}
+
+var Packs = []Pack{
+	{Key: "credits10", Credits: 10, PriceUSD: 19},
+	{Key: "credits50", Credits: 50, PriceUSD: 79},
+	{Key: "credits200", Credits: 200, PriceUSD: 249},
+}
+
+// PackByKey finds a pack.
+func PackByKey(key string) (Pack, bool) {
+	for _, p := range Packs {
+		if p.Key == key {
+			return p, true
+		}
+	}
+	return Pack{}, false
+}
+
+// PerCreditCents is the pack price per credit in cents, rounded.
+func (p Pack) PerCreditCents() int { return (p.PriceUSD*100 + p.Credits/2) / p.Credits }
+
+// PerCredit is the price per credit for display, e.g. "$1.58".
+func (p Pack) PerCredit() string {
+	c := p.PerCreditCents()
+	return fmt.Sprintf("$%d.%02d", c/100, c%100)
 }

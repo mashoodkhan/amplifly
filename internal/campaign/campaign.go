@@ -50,6 +50,19 @@ type Campaign struct {
 	FinishedAt time.Time `json:"finished_at,omitempty"`
 	Shared     bool      `json:"shared,omitempty"`
 	Result     *Result   `json:"result,omitempty"`
+	// CreditsUsed is how many bought credits each grant paid for (posts beyond
+	// the plan's monthly allowance). Given back if the report fails.
+	CreditsUsed map[string]int `json:"credits_used,omitempty"`
+}
+
+// PlanPosts is how many of this report's posts came out of the plan's monthly
+// allowance (the rest were paid with credits).
+func (c *Campaign) PlanPosts() int {
+	n := len(c.Entries)
+	for _, v := range c.CreditsUsed {
+		n -= v
+	}
+	return max(n, 0)
 }
 
 const (

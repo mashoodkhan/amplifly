@@ -21,6 +21,15 @@ func (r *Runner) RunCampaign(ctx context.Context, cs store.Campaigns, id string)
 	}
 	fail := func(msg string, err error) error {
 		c.Status, c.Error, c.FinishedAt = campaign.StatusFailed, msg, time.Now().UTC()
+		if len(c.CreditsUsed) > 0 {
+			if rerr := store.RefundCampaign(r.Store, c, time.Now()); rerr != nil {
+				if r.Log != nil {
+					r.Log.Error("campaign credit refund", "id", id, "err", rerr)
+				}
+			} else {
+				c.Error += " Your credits for it were given back."
+			}
+		}
 		if serr := cs.SaveCampaign(c); serr != nil {
 			return serr
 		}

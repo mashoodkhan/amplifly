@@ -54,12 +54,21 @@ func (p Product) MetaString(k string) string {
 
 // ListRecurringProducts returns every subscription product (all pages).
 func (c *Client) ListRecurringProducts(ctx context.Context) ([]Product, error) {
+	return c.listProducts(ctx, true)
+}
+
+// ListOneTimeProducts returns every one-time product (credit packs).
+func (c *Client) ListOneTimeProducts(ctx context.Context) ([]Product, error) {
+	return c.listProducts(ctx, false)
+}
+
+func (c *Client) listProducts(ctx context.Context, recurring bool) ([]Product, error) {
 	var all []Product
 	for page := 0; page < 50; page++ {
 		var out struct {
 			Items []Product `json:"items"`
 		}
-		q := url.Values{"recurring": {"true"}, "page_size": {"100"}, "page_number": {fmt.Sprint(page)}}
+		q := url.Values{"recurring": {fmt.Sprint(recurring)}, "page_size": {"100"}, "page_number": {fmt.Sprint(page)}}
 		if err := c.do(ctx, http.MethodGet, "/products?"+q.Encode(), nil, &out); err != nil {
 			return nil, err
 		}
@@ -113,6 +122,42 @@ func (c *Client) CreateSubscriptionProduct(ctx context.Context, in NewSubscripti
 	return out.ProductID, nil
 }
 
+// NewOneTime describes a one-time product to create (a credit pack).
+type NewOneTime struct {
+	Name        string
+	Description string
+	Cents       int
+	Metadata    map[string]string
+}
+
+// CreateOneTimeProduct creates a USD product paid once.
+func (c *Client) CreateOneTimeProduct(ctx context.Context, in NewOneTime) (string, error) {
+	body := map[string]any{
+		"name":         in.Name,
+		"description":  in.Description,
+		"tax_category": "saas",
+		"metadata":     in.Metadata,
+		"price": map[string]any{
+			"type":                    "one_time_price",
+			"currency":                "USD",
+			"price":                   in.Cents,
+			"discount":                0,
+			"purchasing_power_parity": false, // margins assume these USD prices
+			"tax_inclusive":           true,
+		},
+	}
+	var out struct {
+		ProductID string `json:"product_id"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/products", body, &out); err != nil {
+		return "", err
+	}
+	if out.ProductID == "" {
+		return "", fmt.Errorf("dodo: no product_id in response")
+	}
+	return out.ProductID, nil
+}
+
 // Webhook is a webhook endpoint registered with Dodo.
 type Webhook struct {
 	ID  string `json:"id"`
@@ -140,20 +185,22 @@ func (c *Client) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 	return list, nil
 }
 
-// SubscriptionEvents are the webhook events the app acts on.
+// SubscriptionEvents are the webhook events the app acts on: subscription
+// changes, plus credit pack payments and their refunds.
 var SubscriptionEvents = []string{
 	"subscription.active", "subscription.renewed", "subscription.on_hold", "subscription.cancelled",
 	"subscription.failed", "subscription.expired", "subscription.plan_changed",
+	"payment.succeeded", "refund.succeeded",
 }
 
 // CreateWebhook registers url for subscription events and returns its id.
 func (c *Client) CreateWebhook(ctx context.Context, endpoint string) (string, error) {
-	body := map[string]any{"url": endpoint, "description": "Amplifly subscriptions", "filter_types": SubscriptionEvents}
+	body := map[string]any{"url": endpoint, "description": "Amplifly subscriptions and credit packs", "filter_types": SubscriptionEvents}
 	var out Webhook
 	err := c.do(ctx, http.MethodPost, "/webhooks", body, &out)
 	if err != nil {
 		// Event names can change; fall back to all events (the app ignores the rest).
-		body = map[string]any{"url": endpoint, "description": "Amplifly subscriptions"}
+		body = map[string]any{"url": endpoint, "description": "Amplifly subscriptions and credit packs"}
 		if err2 := c.do(ctx, http.MethodPost, "/webhooks", body, &out); err2 != nil {
 			return "", err
 		}

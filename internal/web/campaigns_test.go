@@ -60,7 +60,7 @@ func TestCampaignsNeedPlan(t *testing.T) {
 	s, app, _, done := setup(t)
 	defer done()
 	code, body := getPage(t, app.URL+"/app/campaigns", testSession(s, "42"))
-	if code != 200 || !strings.Contains(body, "Included with Pro and Agency") {
+	if code != 200 || !strings.Contains(body, "Pay per post, or get posts every month") {
 		t.Fatalf("free user page: %d", code)
 	}
 	resp := postForm(t, noRedirect(), app.URL+"/app/campaigns", url.Values{"name": {"x"}, "links": {twoLinks}}, testSession(s, "42"))
@@ -128,7 +128,7 @@ func TestCampaignFlow(t *testing.T) {
 	resp = postForm(t, noRedirect(), app.URL+"/app/campaigns", url.Values{"links": {strings.Join(many, "\n")}}, sess)
 	b, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(b), "Not enough campaign posts left") {
+	if !strings.Contains(string(b), "Not enough posts left") {
 		t.Fatalf("limit not enforced: %s", b)
 	}
 

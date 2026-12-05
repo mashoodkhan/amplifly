@@ -15,10 +15,12 @@ import (
 )
 
 type fakeDodo struct {
-	products []billing.Product
-	hooks    []billing.Webhook
-	created  []billing.NewSubscription
-	hookURLs []string
+	products     []billing.Product
+	hooks        []billing.Webhook
+	created      []billing.NewSubscription
+	oneTime      []billing.Product
+	createdPacks []billing.NewOneTime
+	hookURLs     []string
 }
 
 func (f *fakeDodo) ListRecurringProducts(context.Context) ([]billing.Product, error) {
@@ -32,6 +34,19 @@ func (f *fakeDodo) CreateSubscriptionProduct(_ context.Context, in billing.NewSu
 		p.Metadata[k] = v
 	}
 	f.products = append(f.products, p)
+	return id, nil
+}
+func (f *fakeDodo) ListOneTimeProducts(context.Context) ([]billing.Product, error) {
+	return f.oneTime, nil
+}
+func (f *fakeDodo) CreateOneTimeProduct(_ context.Context, in billing.NewOneTime) (string, error) {
+	f.createdPacks = append(f.createdPacks, in)
+	id := fmt.Sprintf("pdt_pack_%d", len(f.createdPacks))
+	p := billing.Product{ProductID: id, Name: in.Name, Price: in.Cents, Metadata: map[string]any{}}
+	for k, v := range in.Metadata {
+		p.Metadata[k] = v
+	}
+	f.oneTime = append(f.oneTime, p)
 	return id, nil
 }
 func (f *fakeDodo) ListWebhooks(context.Context) ([]billing.Webhook, error) { return f.hooks, nil }
@@ -73,7 +88,10 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 		}
 	}
 	m := envMap(env.String())
-	if len(m) != 9 || m["DODO_PRODUCT_PRO_YEARLY"] == "" || !strings.HasPrefix(m["DODO_WEBHOOK_SECRET"], "whsec_") {
+	if len(f.createdPacks) != 3 || f.createdPacks[1].Cents != 7900 || f.createdPacks[1].Metadata["amplifly_key"] != "credits50" {
+		t.Fatalf("packs: %+v", f.createdPacks)
+	}
+	if len(m) != 12 || m["DODO_PRODUCT_CREDITS50"] == "" || m["DODO_PRODUCT_PRO_YEARLY"] == "" || !strings.HasPrefix(m["DODO_WEBHOOK_SECRET"], "whsec_") {
 		t.Fatalf("env output: %v", m)
 	}
 	if len(f.hookURLs) != 1 || f.hookURLs[0] != "https://amplifly.app/webhooks/dodo" {
@@ -85,7 +103,7 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 	if err := DodoSetup(context.Background(), f, "Amplifly", "https://amplifly.app/", &env2, &log); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.created) != 8 || len(f.hookURLs) != 1 {
+	if len(f.created) != 8 || len(f.createdPacks) != 3 || len(f.hookURLs) != 1 {
 		t.Fatalf("second run created more: %d products, %d hooks", len(f.created), len(f.hookURLs))
 	}
 	if env2.String() != env.String() {
@@ -142,9 +160,14 @@ func TestCheckAllGood(t *testing.T) {
 	var env, log bytes.Buffer
 	DodoSetup(context.Background(), f, "Amplifly", cfg.BaseURL, &env, &log)
 	cfg.DodoProductFor = map[string]string{}
+	cfg.DodoPackFor = map[string]string{}
 	for k, v := range envMap(env.String()) {
 		if k == "DODO_WEBHOOK_SECRET" {
 			cfg.DodoWebhookSecret = v
+			continue
+		}
+		if strings.HasPrefix(k, "DODO_PRODUCT_CREDITS") {
+			cfg.DodoPackFor[strings.ToLower(strings.TrimPrefix(k, "DODO_PRODUCT_"))] = v
 			continue
 		}
 		parts := strings.Split(strings.ToLower(strings.TrimPrefix(k, "DODO_PRODUCT_")), "_")
@@ -160,7 +183,7 @@ func TestCheckAllGood(t *testing.T) {
 	if c.Failed() {
 		t.Fatalf("expected no failures:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "Ready.") || !strings.Contains(out.String(), "all 8 products") {
+	if !strings.Contains(out.String(), "Ready.") || !strings.Contains(out.String(), "all 8 products") || !strings.Contains(out.String(), "all 3 credit packs") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 }

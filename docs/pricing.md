@@ -55,6 +55,27 @@ Worst case per post: 1 lookup + 25 replies + 15 quotes + 15 earlier posts for th
 
 Failed reports don't count toward the monthly allowance. Replies are only read for posts under 7 days old (X's recent search), so older posts cost less.
 
+## Credit packs: pay per post (built)
+Campaign reports on any plan, Free included, without a subscription. **1 credit = 1 creator post.** Bought once through Dodo (one-time products, created by the Dodo setup).
+
+| Pack | Price | Per post | Worst-case cost | Worst-case margin |
+|---|---|---|---|---|
+| 10 credits | $19 | $1.90 | $3.20 | 78% |
+| 50 credits | $79 | $1.58 | $16.00 | 74% |
+| 200 credits | $249 | $1.25 | $64.00 | 67% |
+
+Worst case per credit: 56 post reads + 1 user read + comment labelling ≈ $0.32. Net revenue assumes 20% tax-inclusive and 4% + 1.5% + 40¢ fees.
+
+Rules (enforced in `internal/credits` and `internal/web/campaigns.go`):
+- A plan's monthly campaign posts are used first; credits pay only for posts beyond them.
+- Credits last 12 months from purchase. The soonest-expiring are spent first.
+- A report that fails, or never finishes and is deleted, gives its credits back.
+- `payment.succeeded` adds credits once per payment (retries are ignored). `refund.succeeded` removes what's left of that payment's credits.
+- Credits are stored apart from the user record (`data/credits/`), so nothing else can overwrite a purchase. Deleting the account deletes them.
+- Agency client accounts can't buy credits; the agency account does.
+
+The weekly report is never charged in credits.
+
 ## White-label (Agency)
 Agency customers set a name, colour and PNG/JPG logo (200 KB max, checked by content, stored as a data URL). It replaces Amplifly branding on campaign reports and on their client accounts' weekly and Tuesday reports, including shared links and PDFs. It stops when the plan ends.
 

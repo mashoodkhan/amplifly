@@ -37,13 +37,14 @@ type Server struct {
 	CampaignRun func(ctx context.Context, id string) error
 	Log         *slog.Logger
 
-	billingMu sync.Mutex
-	linkMu    sync.Mutex // serialises adding agency accounts (slot counting)
-	checks    checker    // free account checker: limits and cache
-	pendingMu sync.Mutex
-	pending   map[string]pendingLogin // state -> login
-	emails    emailLogins             // email sign-in links and limits
-	waits     waitlist                // early-access signups
+	billingMu  sync.Mutex
+	campaignMu sync.Mutex // campaign allowance and credit spending
+	linkMu     sync.Mutex // serialises adding agency accounts (slot counting)
+	checks     checker    // free account checker: limits and cache
+	pendingMu  sync.Mutex
+	pending    map[string]pendingLogin // state -> login
+	emails     emailLogins             // email sign-in links and limits
+	waits      waitlist                // early-access signups
 }
 
 type pendingLogin struct {
@@ -74,6 +75,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /privacy", s.privacy)
 	mux.HandleFunc("GET /terms", s.terms)
 	mux.HandleFunc("POST /billing/checkout", s.sameOrigin(s.requireUser(s.checkout)))
+	mux.HandleFunc("POST /billing/credits", s.sameOrigin(s.requireUser(s.buyCredits)))
 	mux.HandleFunc("POST /billing/portal", s.sameOrigin(s.requireUser(s.portal)))
 	mux.HandleFunc("POST /webhooks/dodo", s.dodoWebhook)
 	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))

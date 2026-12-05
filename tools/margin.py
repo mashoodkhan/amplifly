@@ -40,3 +40,12 @@ for p,yr in [("Starter",70),("Creator",120),("Pro",240)]:
     o,r,extra=plans[p]; c=(x_cost(o,r)+GROK_PER_REPORT+extra)*WEEKS
     n=net_usd(yr)/12
     print(f"Annual {p} ${yr}/yr: net ${n:.2f}/mo vs worst ${c:.2f} -> {(n-c)/n*100:.0f}%")
+# Credit packs (one-time, no subscription fee): 1 credit = 1 campaign post.
+# Worst case per post: 56 post reads + 1 user read + ~$0.03 comment labelling.
+CREDIT_COST = 56*X_POST + X_USER + 0.03
+def net_once(price, tax=0.20):
+    return price/(1+tax) - (price*0.055 + 0.40)
+print(f"\nCredit worst case: ${CREDIT_COST:.2f} each")
+for n, price in [(10,19),(50,79),(200,249)]:
+    net=net_once(price); c=n*CREDIT_COST
+    print(f"Pack {n:3} for ${price}: net ${net:.2f} vs worst ${c:.2f} -> {(net-c)/net*100:.0f}%  (${price/n:.2f}/credit)")

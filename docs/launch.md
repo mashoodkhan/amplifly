@@ -51,7 +51,7 @@ cd ~/amplifly && git pull && docker compose up -d --build
 ```
 
 Choose **5) All**. It asks for each key (typing is hidden), saves them to `.env`, creates the 8 Dodo
-plans and the webhook, restarts the app, then tests every key against the real service and tells you
+plans, the 3 credit packs and the webhook, restarts the app, then tests every key against the real service and tells you
 exactly what's wrong if anything is. Run it again any time to change one key (choose 1–4), or
 `6) Just run the check`.
 
@@ -64,6 +64,8 @@ The check also runs on its own: `docker compose exec app /server check`.
 - [ ] Sign out, then sign in with your email. The link arrives, and after connecting X once, email sign-in works alone.
 - [ ] Buy **Creator** with a Dodo test card (Dodo docs list them). The dashboard shows Creator within a minute.
 - [ ] Cancel in the billing portal. The plan stays until the period end.
+- [ ] On a free account, buy the **10 credits** pack with a test card. Campaign reports shows "10 credits left" within a minute. Make a 2-post report: it shows 8 left.
+- [ ] Refund that payment in the Dodo dashboard. The remaining credits disappear.
 - [ ] Run a weekly report and check its cost (should be under ~$1.10 on Creator):
       ```bash
       cd ~/amplifly && curl -s -X POST -H "X-Admin-Token: $(grep ^ADMIN_TOKEN .env | cut -d= -f2)" \

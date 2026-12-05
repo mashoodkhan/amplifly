@@ -2,6 +2,7 @@
 package config
 
 import (
+	"amplifly/internal/plans"
 	"fmt"
 	"os"
 	"strconv"
@@ -50,6 +51,8 @@ type Config struct {
 	DodoEnv           string            // test_mode | live_mode
 	DodoProducts      map[string]string // product_id -> plan
 	DodoProductFor    map[string]string // "creator:month" -> product_id
+	DodoPacks         map[string]string // product_id -> credit pack key (one-time)
+	DodoPackFor       map[string]string // "credits50" -> product_id
 
 	// Free signup reports: abuse guards (each costs ~$0.37 worst case).
 	MaxFreeReportsPerDay int // global cap per UTC day
@@ -124,7 +127,7 @@ func Load() Config {
 	return c
 }
 
-// loadProducts reads DODO_PRODUCT_<PLAN>_<MONTHLY|YEARLY> env vars.
+// loadProducts reads DODO_PRODUCT_<PLAN>_<MONTHLY|YEARLY> and DODO_PRODUCT_CREDITS<N> env vars.
 func (c *Config) loadProducts() {
 	c.DodoProducts = map[string]string{}
 	c.DodoProductFor = map[string]string{}
@@ -137,7 +140,18 @@ func (c *Config) loadProducts() {
 			}
 		}
 	}
+	c.DodoPacks = map[string]string{}
+	c.DodoPackFor = map[string]string{}
+	for _, p := range plans.Packs {
+		if id := strings.TrimSpace(os.Getenv(PackEnv(p.Key))); id != "" {
+			c.DodoPacks[id] = p.Key
+			c.DodoPackFor[p.Key] = id
+		}
+	}
 }
+
+// PackEnv is the env var holding a credit pack's product id, e.g. DODO_PRODUCT_CREDITS50.
+func PackEnv(key string) string { return "DODO_PRODUCT_" + strings.ToUpper(key) }
 
 // BillingEnabled reports whether Dodo is configured.
 func (c Config) BillingEnabled() bool {

@@ -363,10 +363,46 @@ func (c *Checker) dodo(ctx context.Context) {
 	} else if bad == 0 {
 		c.add(OK, a, "all 8 products exist with the right prices", "")
 	}
+	c.dodoPacks(ctx, d)
 	secret := strings.TrimPrefix(cfg.DodoWebhookSecret, "whsec_")
 	if b, err := base64.StdEncoding.DecodeString(secret); cfg.DodoWebhookSecret == "" || err != nil || len(b) < 16 {
 		c.add(Fail, a, "DODO_WEBHOOK_SECRET missing or malformed: plans won't update after payment", "Run the Dodo setup (creates the webhook and prints the secret)")
 	} else {
 		c.add(OK, a, "webhook secret set", "")
+	}
+}
+
+// dodoPacks checks the credit pack products.
+func (c *Checker) dodoPacks(ctx context.Context, d DodoProducts) {
+	const a = "Payments (Dodo)"
+	cfg := c.Cfg
+	products, err := d.ListOneTimeProducts(ctx)
+	if err != nil {
+		c.add(Fail, a, "listing credit packs: "+err.Error(), "")
+		return
+	}
+	byID := map[string]billing.Product{}
+	for _, p := range products {
+		byID[p.ProductID] = p
+	}
+	missing, bad := 0, 0
+	for _, pk := range plans.Packs {
+		env, id := config.PackEnv(pk.Key), cfg.DodoPackFor[pk.Key]
+		p, ok := byID[id]
+		switch {
+		case id == "":
+			missing++
+		case !ok:
+			bad++
+			c.add(Fail, a, env+" ("+id+") not found in this Dodo mode", "Run the Dodo setup again")
+		case p.Cents() != pk.PriceUSD*100:
+			bad++
+			c.add(Fail, a, fmt.Sprintf("%s costs %d cents, the site shows %d", env, p.Cents(), pk.PriceUSD*100), "Fix the price in Dodo")
+		}
+	}
+	if missing > 0 {
+		c.add(Fail, a, fmt.Sprintf("%d of %d credit pack IDs not set: credit packs can't be bought", missing, len(plans.Packs)), "Run the Dodo setup (creates them and prints the IDs)")
+	} else if bad == 0 {
+		c.add(OK, a, fmt.Sprintf("all %d credit packs exist with the right prices", len(plans.Packs)), "")
 	}
 }

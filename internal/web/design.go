@@ -77,6 +77,10 @@ footer.site a{text-decoration:none}footer.site a:hover{text-decoration:underline
 .menu-panel a{display:block;padding:12px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px}
 .menu-panel a:hover{background:var(--tint)}
 .menu-panel .btn{display:flex;margin-top:6px;color:#fff}
+.packrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pack{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.pack .price{margin:2px 0}.pack form,.pack a.btn{margin-top:8px}
+@media(max-width:560px){.packrow{grid-template-columns:1fr}}
 @media(max-width:860px){.g3,.g4{grid-template-columns:1fr}.navlinks .opt{display:none}.menu{display:block}.navlinks{gap:10px}}
 @media(max-width:440px){.navlinks .cta{display:none}.w{padding:0 18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -137,7 +141,13 @@ const pricingBlock = `
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
       <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
     {{else}}<a class="btn" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}</div>
-</div>{{end}}`
+</div>{{end}}
+<div class="plan packs" id="credits">
+  <div><span class="tag">No subscription</span><h3>Pay per post</h3><p class="sub small">Campaign reports on any plan, Free included. One credit covers one creator post. Credits last 12 months, and a report that fails gives them back.</p></div>
+  <div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} posts</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a post</span>
+    {{if $.User}}{{if and $.PacksOn (not $.User.OwnerID)}}<form method="post" action="/billing/credits"><button class="btn ghost small" name="pack" value="{{.Key}}">Buy {{.Credits}} credits</button></form>{{end}}
+    {{else}}<a class="btn ghost small" href="/auth/x/login">Sign in to buy</a>{{end}}</div>{{end}}</div>
+</div>`
 
 // Landing-only styles.
 const homeCSS = `<style>
@@ -242,6 +252,7 @@ const homeCSS = `<style>
 .plan.pop .tag{background:var(--sky)}
 .plan.agency{margin-top:14px;display:grid;grid-template-columns:1fr 1.4fr auto;gap:28px;align-items:center;border-color:var(--ink)}
 .plan.agency ul.ticks{margin:0}
+.plan.packs{margin-top:14px;display:grid;grid-template-columns:1fr 2fr;gap:28px;align-items:center}
 
 /* questions */
 .faq{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;padding:96px 0}
@@ -263,7 +274,7 @@ details p{color:var(--sub);margin:10px 0 0;max-width:36em}
  .hero-copy{padding-bottom:8px}.stack{height:500px}
  .inside .intro{position:static}
  .plans{grid-template-columns:1fr 1fr}
- .plan.agency{grid-template-columns:1fr}
+ .plan.agency,.plan.packs{grid-template-columns:1fr}
  .steps{grid-template-columns:1fr;gap:22px}
 }
 @media(max-width:560px){.chip.c2{right:0}.chip.c1{left:0;top:300px}.chip.c3{right:0}.plans{grid-template-columns:1fr}.stack{height:640px}.sheet.back2{display:none}.r-big{font-size:52px}}

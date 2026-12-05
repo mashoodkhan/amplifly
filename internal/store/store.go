@@ -277,6 +277,9 @@ func (s *FileStore) DeleteUser(id string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.deleteCreditsLocked(id); err != nil {
+		return err
+	}
 	for _, r := range rs {
 		if p, err := s.path("reports", r.ID); err == nil {
 			if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {

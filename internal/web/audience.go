@@ -79,7 +79,7 @@ var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceC
   <div class="feat"><div class="ic">` + icCheck + `</div><h3>Your brand on it</h3><p>On Agency, reports carry your logo and colours, so you can send them to clients as your own.</p></div>
   <div class="feat"><div class="ic">` + icChart + `</div><h3>Numbers you can trust</h3><p>Every number comes from X and is counted by us. AI only reads the comments; it never makes up a figure.</p></div>
 </div>
-<div class="band"><div><h2>Included with Pro and Agency.</h2><p>Pro: {{.ProPosts}} creator posts a month. Agency: {{.AgencyPosts}} a month, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
+<div class="band"><div><h2>Pay per post, or get posts every month.</h2><p>No subscription needed: credits from {{.PerCredit}} a post, valid 12 months. Or Pro with {{.ProPosts}} creator posts a month, or Agency with {{.AgencyPosts}} a month, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
 <a class="btn" href="/#pricing">See pricing</a></div>
 <p class="sub">Views, likes, replies, reposts, quotes and saves are public on X, so creators don't need to connect anything. Link clicks and sales aren't public, so they're not in the report. Replies can only be read for posts from the last 7 days.</p>
 </main>` + layoutBottom))
@@ -93,5 +93,6 @@ func (s *Server) brands(w http.ResponseWriter, r *http.Request) {
 	brandsTmpl.Execute(w, struct {
 		pageData
 		ProPosts, AgencyPosts int
-	}{s.data(r), plans.Get("pro").CampaignPosts, plans.Get("agency").CampaignPosts})
+		PerCredit             string
+	}{s.data(r), plans.Get("pro").CampaignPosts, plans.Get("agency").CampaignPosts, plans.Packs[len(plans.Packs)-1].PerCredit()})
 }

@@ -16,8 +16,9 @@ type Campaigns interface {
 	GetCampaign(id string) (*campaign.Campaign, bool, error)
 	ListCampaigns(ownerID string) ([]*campaign.Campaign, error)
 	DeleteCampaign(id string) error
-	// CampaignPostsSince counts posts in the owner's campaigns created since t
-	// (failed ones don't count), for the monthly plan limit.
+	// CampaignPostsSince counts plan-allowance posts in the owner's campaigns
+	// created since t (failed ones and posts paid with credits don't count),
+	// for the monthly plan limit.
 	CampaignPostsSince(ownerID string, t time.Time) int
 }
 
@@ -91,7 +92,7 @@ func (s *FileStore) CampaignPostsSince(ownerID string, t time.Time) int {
 	n := 0
 	for _, c := range cs {
 		if c.Status != campaign.StatusFailed && !c.CreatedAt.Before(t) {
-			n += len(c.Entries)
+			n += c.PlanPosts()
 		}
 	}
 	return n

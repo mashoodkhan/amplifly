@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"amplifly/internal/billing"
+	"amplifly/internal/config"
 	"amplifly/internal/plans"
 )
 
@@ -17,6 +18,8 @@ import (
 type DodoProducts interface {
 	ListRecurringProducts(ctx context.Context) ([]billing.Product, error)
 	CreateSubscriptionProduct(ctx context.Context, in billing.NewSubscription) (string, error)
+	ListOneTimeProducts(ctx context.Context) ([]billing.Product, error)
+	CreateOneTimeProduct(ctx context.Context, in billing.NewOneTime) (string, error)
 	ListWebhooks(ctx context.Context) ([]billing.Webhook, error)
 	CreateWebhook(ctx context.Context, url string) (string, error)
 	WebhookSecret(ctx context.Context, id string) (string, error)
@@ -102,6 +105,10 @@ func DodoSetup(ctx context.Context, d DodoProducts, product, baseURL string, env
 		}
 	}
 
+	if err := packSetup(ctx, d, product, env, log); err != nil {
+		return err
+	}
+
 	endpoint := strings.TrimRight(baseURL, "/") + "/webhooks/dodo"
 	if !strings.HasPrefix(endpoint, "https://") {
 		fmt.Fprintf(log, "! BASE_URL is not https, so no webhook was created. Set BASE_URL=https://amplifly.app and run this again.\n")
@@ -115,7 +122,7 @@ func DodoSetup(ctx context.Context, d DodoProducts, product, baseURL string, env
 	for _, h := range hooks {
 		if strings.TrimRight(h.URL, "/") == endpoint {
 			id = h.ID
-			fmt.Fprintf(log, "= webhook already exists: %s\n", endpoint)
+			fmt.Fprintf(log, "= webhook already exists: %s (it must send payment.succeeded and refund.succeeded too, for credit packs)\n", endpoint)
 			break
 		}
 	}
@@ -130,5 +137,49 @@ func DodoSetup(ctx context.Context, d DodoProducts, product, baseURL string, env
 		return fmt.Errorf("reading webhook secret: %w", err)
 	}
 	fmt.Fprintf(env, "DODO_WEBHOOK_SECRET=%s\n", secret)
+	return nil
+}
+
+// PackName is the Dodo product name of a credit pack.
+func PackName(product string, p plans.Pack) string {
+	return fmt.Sprintf("%s campaign credits (%d)", product, p.Credits)
+}
+
+// packSetup makes sure every credit pack exists as a one-time product.
+func packSetup(ctx context.Context, d DodoProducts, product string, env, log io.Writer) error {
+	existing, err := d.ListOneTimeProducts(ctx)
+	if err != nil {
+		return fmt.Errorf("listing one-time products: %w", err)
+	}
+	for _, pk := range plans.Packs {
+		cents, name := pk.PriceUSD*100, PackName(product, pk)
+		var found *billing.Product
+		for i := range existing {
+			if existing[i].MetaString("amplifly_key") == pk.Key || existing[i].Name == name {
+				found = &existing[i]
+				break
+			}
+		}
+		if found != nil {
+			if found.Cents() != cents {
+				fmt.Fprintf(log, "! %s exists (%s) but costs %d cents, the site says %d. Fix the price in Dodo or archive it and run this again.\n", name, found.ProductID, found.Cents(), cents)
+			} else {
+				fmt.Fprintf(log, "= %s already exists: %s\n", name, found.ProductID)
+			}
+			fmt.Fprintf(env, "%s=%s\n", config.PackEnv(pk.Key), found.ProductID)
+			continue
+		}
+		id, err := d.CreateOneTimeProduct(ctx, billing.NewOneTime{
+			Name:        name,
+			Description: fmt.Sprintf("%d campaign report credits for %s. One credit covers one creator post. Credits last 12 months.", pk.Credits, product),
+			Cents:       cents,
+			Metadata:    map[string]string{"amplifly_key": pk.Key},
+		})
+		if err != nil {
+			return fmt.Errorf("creating %s: %w", name, err)
+		}
+		fmt.Fprintf(log, "+ created %s: %s ($%d)\n", name, id, pk.PriceUSD)
+		fmt.Fprintf(env, "%s=%s\n", config.PackEnv(pk.Key), id)
+	}
 	return nil
 }

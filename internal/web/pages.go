@@ -45,6 +45,8 @@ type pageData struct {
 	Free                                 plans.Limits
 	Notice                               string
 	Billing                              bool
+	Packs                                []plans.Pack
+	PacksOn                              bool // credit packs can be bought
 	Year                                 int
 	BodyClass                            string
 	TickerTimes                          []int // the ticker content is repeated twice for a seamless loop
@@ -53,7 +55,8 @@ type pageData struct {
 func (s *Server) data(r *http.Request) pageData {
 	d := pageData{Product: s.Cfg.ProductName, Support: s.Cfg.SupportEmail, LegalName: s.Cfg.LegalName,
 		Country: s.Cfg.LegalCountry, Updated: "December 5, 2026", Plans: planCards(), Agency: agencyCard(), Free: plans.Get("free"),
-		Billing: s.Cfg.BillingEnabled(), Year: time.Now().Year()}
+		Billing: s.Cfg.BillingEnabled(), Packs: plans.Packs, Year: time.Now().Year()}
+	d.PacksOn = d.Billing && len(s.Cfg.DodoPackFor) == len(plans.Packs)
 	if u, ok := s.currentUser(r); ok {
 		d.User = &u
 	}
@@ -135,7 +138,8 @@ var termsTmpl = template.Must(template.New("terms").Parse(layoutTop + `<section 
 <p>These terms are an agreement between you and {{.LegalName}} ({{.Country}}), who operates {{.Product}}. By using the service you agree to them.</p>
 <h2>The service</h2><p>{{.Product}} reads your X account data with your permission and sends you reports with statistics, explanations and suggestions. It doesn't post or take any action on your X account.</p>
 <h2>Your account</h2><p>You sign in with X and must be at least 18. You're responsible for activity under your account. Don't misuse the service, try to access other people's data, or overload or reverse-engineer it.</p>
-<h2>Plans and billing</h2><p>Paid plans renew automatically each month or year until cancelled. Payments are processed by Dodo Payments, our Merchant of Record, which also handles taxes and invoices. You can cancel any time from your account page; your plan stays active until the end of the period you paid for. Plan limits are listed on our pricing page. We may change prices with at least 30 days' notice before your next renewal.</p>
+<h2>Plans and billing</h2><p>Paid plans renew automatically each month or year until cancelled. Payments are processed by Dodo Payments, our Merchant of Record, which also handles taxes and invoices. You can cancel any time from your account page; your plan stays active until the end of the period you paid for. Plan limits are listed on our pricing page.</p>
+<p>Campaign credits are bought once and don't renew. One credit covers one creator post in a campaign report. Credits last 12 months from purchase, can't be exchanged for cash and are removed if the payment is refunded. If a report fails, the credits it used are given back. Credits are deleted with your account.</p><p>We may change prices with at least 30 days' notice before your next renewal.</p>
 <h2>Refunds</h2><p>If you're not happy, email us within 7 days of a payment and we'll refund it.</p>
 <h2>Accuracy and advice</h2><p>Numbers come from the X API as X provides them. Explanations and post ideas are written with AI and checked against your data, but they're suggestions, not guarantees. We aren't responsible for results on X or for changes, outages or errors in the X API.</p>
 <h2>Third parties</h2><p>The service depends on X, xAI, Dodo Payments and other providers. {{.Product}} is not affiliated with or endorsed by X Corp. or xAI.</p>
