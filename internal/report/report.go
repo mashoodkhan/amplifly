@@ -24,6 +24,7 @@ type Report struct {
 	UserID      string             `json:"user_id"`
 	Username    string             `json:"username"`
 	Name        string             `json:"name"`
+	AvatarURL   string             `json:"avatar_url,omitempty"`
 	WindowKey   string             `json:"window_key"`
 	WindowLabel string             `json:"window_label"`
 	Partial     bool               `json:"partial"`
@@ -100,6 +101,7 @@ var funcs = template.FuncMap{
 	"blk":        func(i int) string { return shortBlocks[i] },
 	"blocklabel": stats.BlockLabel,
 	"upper":      strings.ToUpper,
+	"minus":      func(a, b int) int { return a - b },
 	// barw is value as a % of max for bar widths, at least 2 so tiny values still show.
 	"barw": func(v, max int64) int {
 		if max <= 0 || v <= 0 {

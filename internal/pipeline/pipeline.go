@@ -165,7 +165,7 @@ func (r *Runner) Run(ctx context.Context, userID string, w model.Window) (*repor
 	xCost := float64(postReads)*r.Cfg.XPostReadUSD + float64(1+compUsers)*r.Cfg.XUserReadUSD
 
 	rep := &report.Report{
-		ID: crypto.RandomToken(12), UserID: u.ID, Username: acct.Username, Name: acct.Name,
+		ID: crypto.RandomToken(12), UserID: u.ID, Username: acct.Username, Name: acct.Name, AvatarURL: acct.AvatarURL,
 		WindowKey: w.Key, WindowLabel: window.Label(w), Partial: w.Partial, Timezone: loc.String(),
 		GeneratedAt: time.Now().In(loc), Stats: st, Tone: tr, Insights: in,
 		XPostReads: int64(postReads), XCostUSD: xCost, Competitors: comps,

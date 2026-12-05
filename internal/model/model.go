@@ -124,6 +124,7 @@ type Account struct {
 	Followers int64     `json:"followers"`
 	Following int64     `json:"following"`
 	CreatedAt time.Time `json:"created_at"` // when the X account was created
+	AvatarURL string    `json:"avatar_url,omitempty"`
 }
 
 // Window is the date range a report covers: [Start, End).

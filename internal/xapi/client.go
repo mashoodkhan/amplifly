@@ -159,13 +159,14 @@ func (c *Client) Me(ctx context.Context) (model.Account, error) {
 			Name          string    `json:"name"`
 			Username      string    `json:"username"`
 			CreatedAt     time.Time `json:"created_at"`
+			Avatar        string    `json:"profile_image_url"`
 			PublicMetrics struct {
 				Followers int64 `json:"followers_count"`
 				Following int64 `json:"following_count"`
 			} `json:"public_metrics"`
 		} `json:"data"`
 	}
-	q := url.Values{"user.fields": {"public_metrics,created_at"}}
+	q := url.Values{"user.fields": {"public_metrics,created_at,profile_image_url"}}
 	if err := c.get(ctx, "/users/me", q, &r); err != nil {
 		return model.Account{}, err
 	}
@@ -174,7 +175,17 @@ func (c *Client) Me(ctx context.Context) (model.Account, error) {
 	}
 	d := r.Data
 	return model.Account{ID: d.ID, Username: d.Username, Name: d.Name,
-		Followers: d.PublicMetrics.Followers, Following: d.PublicMetrics.Following, CreatedAt: d.CreatedAt}, nil
+		Followers: d.PublicMetrics.Followers, Following: d.PublicMetrics.Following, CreatedAt: d.CreatedAt,
+		AvatarURL: BigAvatar(d.Avatar)}, nil
+}
+
+// BigAvatar turns X's small "_normal" profile photo URL into the 200px one,
+// and drops anything that isn't an https image on X's own image host.
+func BigAvatar(u string) string {
+	if !strings.HasPrefix(u, "https://pbs.twimg.com/") {
+		return ""
+	}
+	return strings.Replace(u, "_normal.", "_200x200.", 1)
 }
 
 // tweet mirrors the X API v2 tweet object (only fields we request).

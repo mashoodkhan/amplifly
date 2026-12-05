@@ -33,6 +33,9 @@ type dash struct {
 	PostAvg   int64 // avg views per original post
 	ReplyAvg  int64 // avg views per reply
 	ReplyMax  int64
+	PostShare int // % of views from original posts (rest from replies)
+	Initial   string
+	Tags      []string // niche + top topics, for the profile header
 }
 
 func buildDash(r *Report) dash {
@@ -40,6 +43,23 @@ func buildDash(r *Report) dash {
 	d := dash{Spark: spark(s.Days), Topics: r.Insights.Topics, Formats: s.Formats,
 		PostAvg: s.Summary.AvgOriginalImpressions, ReplyAvg: s.Signals.AvgPerReply}
 	d.ReplyMax = max(d.PostAvg, d.ReplyAvg)
+	if tot := s.Summary.OriginalImpressions + s.Summary.ReplyImpressions; tot > 0 {
+		d.PostShare = int((s.Summary.OriginalImpressions*100 + tot/2) / tot)
+	}
+	if r := []rune(r.Name + r.Username); len(r) > 0 {
+		d.Initial = strings.ToUpper(string(r[0]))
+	}
+	seen := map[string]bool{}
+	add := func(t string) {
+		if t != "" && !seen[strings.ToLower(t)] && len(d.Tags) < 4 {
+			seen[strings.ToLower(t)] = true
+			d.Tags = append(d.Tags, t)
+		}
+	}
+	add(r.Insights.Niche)
+	for _, t := range r.Insights.Topics {
+		add(t.Name)
+	}
 	for _, t := range d.Topics {
 		d.TopicMax = max(d.TopicMax, t.AvgImpressions)
 	}
