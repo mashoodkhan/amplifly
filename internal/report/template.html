@@ -142,6 +142,7 @@
   td{padding:7px 0;border-bottom:1px solid var(--line)}
   td.n,th.n{text-align:right}
   ul.trends{margin:0;padding-left:16px;font-size:13.5px}ul.trends li{margin-bottom:5px}
+  .pdfnav,.ph{display:none}
   footer{color:var(--faint);font-size:11.5px;text-align:center;margin-top:18px;line-height:1.6}
 
   @media (max-width:420px){.dd{grid-template-columns:1fr}.strip b{font-size:15px}}
@@ -165,6 +166,11 @@
     .tabs,.pdf,.kpis-m{display:none}.kpis-d{display:grid!important;grid-template-columns:repeat(4,1fr)}
     .panels{display:block}.panel{display:block!important}
     .card{box-shadow:none;break-inside:avoid}
+    /* PDF: tappable section links at the top, each section on its own page */
+    .pdfnav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
+    .pdfnav a{display:block;text-align:center;font-weight:700;font-size:13px;text-decoration:none;color:var(--ink);background:#EEF0F6;border:1px solid #DADDE6;border-radius:9px;padding:8px}
+    .ph{display:block;font-size:18px;font-weight:800;margin:0 0 12px}
+    .p2,.p3{break-before:page}
   }
 </style>
 </head>
@@ -214,10 +220,11 @@
 
 <input type="radio" name="tab" id="t1" checked><input type="radio" name="tab" id="t2"><input type="radio" name="tab" id="t3">
 <div class="tabs" role="tablist"><label for="t1">Week</label><label for="t2">What worked</label><label for="t3">Next week</label></div>
+<nav class="pdfnav" aria-label="Sections"><a href="#week">Week</a><a href="#worked">What worked</a><a href="#next">Next week</a></nav>
 
 <div class="panels">
 
-<div class="panel p1">
+<div class="panel p1" id="week"><h2 class="ph">Your week</h2>
   <div class="kpis kpis-m">{{template "kpis" .}}</div>
 
   {{if and .S.Summary.Replies .S.Summary.Originals}}
@@ -268,7 +275,7 @@
   {{end}}
 </div>
 
-<div class="panel p2">
+<div class="panel p2" id="worked"><h2 class="ph">What worked</h2>
   {{if .Topics}}
   <div class="card">
     <div class="ch"><h2>Your topics, ranked</h2><span class="only">Not on X</span></div>
@@ -342,7 +349,7 @@
   {{end}}
 </div>
 
-<div class="panel p3">
+<div class="panel p3" id="next"><h2 class="ph">Next week</h2>
   {{if .Plan}}
   <div class="card">
     <div class="ch"><h2>Your post plan for next week</h2></div>
