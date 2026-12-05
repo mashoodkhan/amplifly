@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"amplifly/internal/insights"
@@ -143,6 +144,40 @@ func Report(now time.Time, loc *time.Location) (*report.Report, error) {
 	in, err := wr.Write(context.Background(), insights.Facts{Window: window.Label(w), Niche: "devops", Stats: st, Tone: tr})
 	if err != nil {
 		return nil, err
+	}
+	// What the AI would add: a topic per post (counted in code) and a plan
+	// that reuses winning patterns on nearby topics.
+	topicOf := []string{"Kubernetes basics", "Tooling opinions", "Cloud costs", "Terraform", "Observability",
+		"On-call humour", "Tooling opinions", "Kubernetes basics", "SRE habits", "On-call humour", "Deploys", "Career roadmaps"}
+	byText := map[string]string{}
+	labels := map[string]string{}
+	for i, o := range originals {
+		for _, p := range st.Posts {
+			if strings.HasPrefix(strings.Join(strings.Fields(o.text), " "), strings.TrimSuffix(p.Text, "…")) {
+				labels[p.ID] = topicOf[i]
+				byText[o.text[:12]] = p.ID
+			}
+		}
+	}
+	in.Niche = "DevOps"
+	in.Topics = insights.TopicStats(labels, st.Posts)
+	from := func(prefix string) string { return byText[prefix[:12]] }
+	in.Ideas = []insights.Idea{
+		{Topic: "AI agents for infra", Format: "image", BasedOn: from("kubernetes explained"),
+			Hook: "AI agents explained to my mom: the agent is the intern, the tools are the keys, the guardrails are the aunty watching",
+			Why:  "Your family-analogy post was your best of the week. Same format, on the topic everyone in tech is asking about."},
+		{Topic: "Cloud costs", Format: "thread", BasedOn: from("I cut our AWS"),
+			Hook: "We cut our LLM API bill without switching models. Here's exactly what we changed 🧵",
+			Why:  "Before/after cost threads got you the most saves. LLM bills are the new AWS bill."},
+		{Topic: "Developer careers", Format: "image", BasedOn: from("devops roadmap"),
+			Hook: "Platform engineering roadmap, the honest version (no, you don't need Kubernetes on day one)",
+			Why:  "Your honest-roadmap post got lots of saves. Platform engineering is the next step your audience is looking at."},
+		{Topic: "AI in dev workflows", Format: "image", BasedOn: from("me explaining to the PM"),
+			Hook: "me explaining to the PM why the AI-written PR needs three more days of review",
+			Why:  "Relatable work memes got you reposts. AI coding is where your audience's daily pain is now."},
+		{Topic: "Engineering leadership", Format: "text", BasedOn: from("what's one devops tool"),
+			Hook: "what's one meeting you stopped going to this year and why?",
+			Why:  "Your question post got the most replies per view. Same format, a topic leads and seniors also argue about."},
 	}
 	in.NicheTrends = []string{
 		"Relatable on-call and outage memes are getting the most reposts",

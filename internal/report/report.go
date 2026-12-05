@@ -95,7 +95,11 @@ var funcs = template.FuncMap{
 		}
 		return string(r[:n]) + "…"
 	},
-	"add": func(a, b int) int { return a + b },
+	"add":        func(a, b int) int { return a + b },
+	"heatlv":     heatLevel,
+	"blk":        func(i int) string { return shortBlocks[i] },
+	"blocklabel": stats.BlockLabel,
+	"upper":      strings.ToUpper,
 	// barw is value as a % of max for bar widths, at least 2 so tiny values still show.
 	"barw": func(v, max int64) int {
 		if max <= 0 || v <= 0 {
@@ -168,6 +172,7 @@ type view struct {
 	CompCap    int
 	TopMax     int64 // best post's impressions, for post bars
 	CompMax    int64 // largest avg impressions in the comparison, for bars
+	dash
 	brandView
 }
 
@@ -202,7 +207,7 @@ func RenderBranded(r *Report, baseURL string, brand *model.Brand) ([]byte, error
 		return renderMidweek(r, baseURL, makeBrand(brand))
 	}
 	s := r.Stats
-	v := view{R: r, S: s, G: s.Signals, BaseURL: baseURL, CompCap: plans.CompetitorPostCap, brandView: makeBrand(brand)}
+	v := view{R: r, S: s, G: s.Signals, BaseURL: baseURL, CompCap: plans.CompetitorPostCap, brandView: makeBrand(brand), dash: buildDash(r)}
 	if d := s.Summary.FollowersDelta; d != nil {
 		v.FDelta, v.HasFDelta = *d, true
 	}

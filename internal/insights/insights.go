@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 
 	"amplifly/internal/grok"
@@ -23,6 +24,19 @@ type Idea struct {
 	Hook   string `json:"hook"`
 	Format string `json:"format"`
 	Why    string `json:"why"`
+	// BasedOn is the id of the winning post whose pattern this idea reuses.
+	BasedOn string `json:"based_on,omitempty"`
+	// Topic is the (usually adjacent) subject, e.g. "AI agents for infra".
+	Topic string `json:"topic,omitempty"`
+}
+
+// TopicStat is how one topic did. The AI only names each post's topic; the
+// counting and averages are done here in code.
+type TopicStat struct {
+	Name           string `json:"name"`
+	Count          int    `json:"count"`
+	AvgImpressions int64  `json:"avg_impressions"`
+	Enough         bool   `json:"enough_data"`
 }
 
 type Insights struct {
@@ -34,8 +48,10 @@ type Insights struct {
 	Ideas        []Idea            `json:"ideas"`
 	ReplyInsight string            `json:"reply_insight"`
 	NicheTrends  []string          `json:"niche_trends,omitempty"`
-	Source       string            `json:"source"`  // "grok" or "rules"
-	Dropped      int               `json:"dropped"` // AI lines removed by the validator
+	Niche        string            `json:"niche,omitempty"`  // main subject, from the AI
+	Topics       []TopicStat       `json:"topics,omitempty"` // best first
+	Source       string            `json:"source"`           // "grok" or "rules"
+	Dropped      int               `json:"dropped"`          // AI lines removed by the validator
 	Usage        grok.Usage        `json:"usage"`
 }
 
@@ -59,14 +75,22 @@ HARD RULES
 - Write casually and directly, like a smart friend. Short sentences. No hype words.
 - If stats.coverage is set, the plan only read part of the week (see coverage). Don't call the totals "this week's" totals and don't compare them with last week; say they cover the posts and replies that were read.
 
+TOPICS AND IDEAS
+- "niche" is what this account mostly posts about, 1-3 words.
+- Label EVERY post in stats.posts with a topic of 2-4 words. Reuse the same label for posts on the same subject; use at most 6 different labels. No numbers in labels.
+- Each idea reuses the winning pattern of one of their good posts (its structure, format and angle: e.g. an analogy, a list thread, a hot take, a meme), named in "based_on" by post id from stats.posts.
+- Ideas should stretch into ADJACENT topics their audience also cares about, not repeat the same niche. DevOps -> AI agents for infra, cloud costs, developer careers, platform engineering. Marketing -> AI marketing, brand case studies, creator economy. At most 1 idea on exactly the niche itself. Each idea's "topic" names its subject in 2-4 words.
+
 Return ONLY a JSON object:
 {
   "headline": "one sentence summary of the week",
+  "niche": "1-3 words",
+  "topics": [{"id": "<post id from stats.posts>", "topic": "2-4 words"}],
   "top": [{"id": "<post id from top_posts>", "why": "why it worked, 1-2 sentences"}],
   "bottom": [{"id": "<post id from bottom_posts>", "why": "why it underperformed, 1-2 sentences"}],
   "do": ["3 specific things to do more of"],
   "dont": ["3 specific things to stop or change"],
-  "ideas": [{"hook": "a first line for a new post in their voice", "format": "text|image|video|thread|poll", "why": "why this should work for them"}],
+  "ideas": [{"hook": "a first line for a new post in their voice", "format": "text|image|video|thread|poll", "topic": "2-4 words", "based_on": "<post id from stats.posts>", "why": "which pattern it borrows and why it should work, 1 sentence"}],
   "reply_insight": "1-2 sentences on what their replies did for them"
 }
 Give exactly 5 ideas.`
@@ -85,6 +109,11 @@ type grokOut struct {
 	Dont         []string `json:"dont"`
 	Ideas        []Idea   `json:"ideas"`
 	ReplyInsight string   `json:"reply_insight"`
+	Niche        string   `json:"niche"`
+	Topics       []struct {
+		ID    string `json:"id"`
+		Topic string `json:"topic"`
+	} `json:"topics"`
 }
 
 // Writer produces insights with Grok when available, otherwise with rules.
@@ -234,7 +263,77 @@ func fromGrok(o grokOut, f Facts) Insights {
 	if len(in.Ideas) > 5 {
 		in.Ideas = in.Ideas[:5]
 	}
+	known := map[string]bool{}
+	for _, p := range f.Stats.Posts {
+		known[p.ID] = true
+	}
+	for i := range in.Ideas {
+		if !known[in.Ideas[i].BasedOn] {
+			in.Ideas[i].BasedOn = ""
+		}
+		in.Ideas[i].Topic = cleanLabel(in.Ideas[i].Topic)
+	}
+	in.Niche = cleanLabel(o.Niche)
+	labels := map[string]string{}
+	for _, t := range o.Topics {
+		if l := cleanLabel(t.Topic); l != "" && known[t.ID] {
+			labels[t.ID] = l
+		}
+	}
+	in.Topics = TopicStats(labels, f.Stats.Posts)
 	return in
+}
+
+// cleanLabel keeps a short label: trimmed, at most 4 words and 40 characters,
+// and nothing with digits (a label must never carry a number).
+func cleanLabel(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" || validate.HasNumbers(s) {
+		return ""
+	}
+	if w := strings.Fields(s); len(w) > 4 {
+		s = strings.Join(w[:4], " ")
+	}
+	if r := []rune(s); len(r) > 40 {
+		s = string(r[:40])
+	}
+	return s
+}
+
+// TopicStats groups posts by the topic labels (post id -> label) and counts
+// them in code. Topics with fewer than stats.MinSample posts are kept but
+// marked, best average first. Labels match case-insensitively.
+func TopicStats(labels map[string]string, posts []stats.PostLite) []TopicStat {
+	type acc struct {
+		name string
+		n    int
+		sum  int64
+	}
+	m := map[string]*acc{}
+	var order []string
+	for _, p := range posts {
+		l, ok := labels[p.ID]
+		if !ok {
+			continue
+		}
+		k := strings.ToLower(l)
+		if m[k] == nil {
+			m[k] = &acc{name: l}
+			order = append(order, k)
+		}
+		m[k].n++
+		m[k].sum += p.Impressions
+	}
+	var out []TopicStat
+	for _, k := range order {
+		a := m[k]
+		out = append(out, TopicStat{Name: a.name, Count: a.n, AvgImpressions: (a.sum + int64(a.n)/2) / int64(a.n), Enough: a.n >= stats.MinSample})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].AvgImpressions > out[j].AvgImpressions })
+	if len(out) > 6 {
+		out = out[:6]
+	}
+	return out
 }
 
 func collectProblems(in Insights, c *validate.Facts) []string {
@@ -461,8 +560,8 @@ func Rules(f Facts) Insights {
 	if len(s.Top) > 0 {
 		t := s.Top[0]
 		in.Ideas = append(in.Ideas,
-			Idea{Hook: "Part two of: " + short(t.Text, 70), Format: t.Format, Why: "Follow up on your best post while people still remember it."},
-			Idea{Hook: "The question I got most about \"" + short(t.Text, 40) + "\"", Format: "text", Why: "Turns the replies on your top post into new content."},
+			Idea{Hook: "Part two of: " + short(t.Text, 70), Format: t.Format, BasedOn: t.ID, Why: "Follow up on your best post while people still remember it."},
+			Idea{Hook: "The question I got most about \"" + short(t.Text, 40) + "\"", Format: "text", BasedOn: t.ID, Why: "Turns the replies on your top post into new content."},
 		)
 	}
 	if len(s.TopReplies) > 0 {

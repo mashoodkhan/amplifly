@@ -87,6 +87,28 @@ type Bucket struct {
 	AvgImpressions int64  `json:"avg_impressions"`
 }
 
+// HeatCell is one day × 4-hour block.
+type HeatCell struct {
+	Count          int   `json:"count"`
+	AvgImpressions int64 `json:"avg_impressions"`
+}
+
+// HeatRow is one day of the heat map; Cells are 12–4 AM, 4–8 AM, … 8 PM–12 AM.
+type HeatRow struct {
+	Day   string      `json:"day"` // "Mon"
+	Cells [6]HeatCell `json:"cells"`
+}
+
+// PostLite is one original post, short, for topic labelling.
+type PostLite struct {
+	ID          string `json:"id"`
+	Text        string `json:"text"`
+	Format      string `json:"format"`
+	Kind        string `json:"kind"`
+	Impressions int64  `json:"impressions"`
+	URL         string `json:"url"`
+}
+
 type DayPoint struct {
 	Label       string `json:"label"`
 	Posts       int    `json:"posts"`
@@ -117,6 +139,12 @@ type Stats struct {
 	Signals         Signals       `json:"signals"`
 	RepliesCapped   bool          `json:"replies_capped"`
 	OriginalsCapped bool          `json:"originals_capped"`
+	// Heat is average impressions per original post by day and 4-hour block
+	// (X doesn't show this). Rows follow the report's days in order.
+	Heat []HeatRow `json:"heat,omitempty"`
+	// Posts lists every original post briefly, so the AI can label topics
+	// and the report can link ideas back to the post they build on.
+	Posts []PostLite `json:"posts,omitempty"`
 	// Coverage says which part of the week a capped report actually read,
 	// e.g. "Posts from Nov 27 · replies from Dec 3, 2 PM (your latest 30)".
 	// Empty when nothing was cut off.
@@ -256,6 +284,8 @@ func Compute(in Input) Stats {
 	})
 	s.Hours, s.BestHours = hourBuckets(originals, loc)
 	s.Days = days(in.Window, originals, replies, loc)
+	s.Heat = heat(in.Window, originals, loc)
+	s.Posts = lite(originals, user)
 	s.ReplyTargets = replyTargets(replies)
 	s.Signals = computeSignals(originals, replies, *sum, s.Days)
 	s.Notes = notes(s)
@@ -395,6 +425,46 @@ func days(w model.Window, originals, replies []model.Post, loc *time.Location) [
 	return out
 }
 
+func heat(w model.Window, originals []model.Post, loc *time.Location) []HeatRow {
+	var rows []HeatRow
+	idx := map[string]int{}
+	for d := w.Start.In(loc); d.Before(w.End); d = d.AddDate(0, 0, 1) {
+		idx[d.Format("2006-01-02")] = len(rows)
+		rows = append(rows, HeatRow{Day: d.Format("Mon")})
+	}
+	sum := make([][6]int64, len(rows))
+	for _, p := range originals {
+		t := p.CreatedAt.In(loc)
+		i, ok := idx[t.Format("2006-01-02")]
+		if !ok {
+			continue
+		}
+		b := t.Hour() / 4
+		rows[i].Cells[b].Count++
+		sum[i][b] += p.Impressions
+	}
+	for i := range rows {
+		for b := range rows[i].Cells {
+			rows[i].Cells[b].AvgImpressions = avg(sum[i][b], rows[i].Cells[b].Count)
+		}
+	}
+	return rows
+}
+
+func lite(originals []model.Post, user string) []PostLite {
+	out := make([]PostLite, 0, len(originals))
+	for _, p := range originals {
+		t := []rune(strings.Join(strings.Fields(p.Text), " "))
+		if len(t) > 160 {
+			t = append(t[:160], '…')
+		}
+		out = append(out, PostLite{ID: p.ID, Text: string(t), Format: string(p.Format), Kind: string(p.Kind),
+			Impressions: p.Impressions, URL: postURL(user, p.ID)})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Impressions > out[j].Impressions })
+	return out
+}
+
 func replyTargets(replies []model.Post) []ReplyTarget {
 	m := map[string]*ReplyTarget{}
 	for _, p := range replies {
@@ -475,4 +545,12 @@ func notes(s Stats) []string {
 		n = append(n, "Your plan's reply limit was reached, so only your most recent replies were analysed.")
 	}
 	return n
+}
+
+// BlockLabel names a 4-hour block 0..5, e.g. 2 -> "8 AM–12 PM".
+func BlockLabel(i int) string {
+	if i < 0 || i >= len(bucketLabels) {
+		return ""
+	}
+	return bucketLabels[i]
 }
