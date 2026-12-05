@@ -10,6 +10,10 @@
 //	Pro      $11.99/mo  ($24 -> ~$18.16 net, 34% margin)
 //	Agency   $22.10/mo  ($49 -> ~$37.49 net, 41% margin; 5 accounts at $4.42 each)
 //
+// Campaign reports add at most campaign.ReadsPerPost (56) post reads per post,
+// $0.28 each: Pro 5 posts = $1.40 (margin 34% -> 26%), Agency 20 posts = $5.60
+// (41% -> 26%). Comment labelling is a few cents of Grok per campaign.
+//
 // If X or xAI raise prices, lower these caps or raise prices, then re-run the
 // margin check before changing anything here.
 package plans
@@ -34,6 +38,10 @@ type Limits struct {
 	WeekOverWeek   bool
 	FullReplyStats bool
 	Accounts       int // X accounts on one subscription (0 or 1 = just your own)
+	// CampaignPosts is how many creator posts can go into campaign reports per
+	// calendar month (UTC). Each post costs at most campaign.ReadsPerPost reads.
+	CampaignPosts int
+	WhiteLabel    bool // own name, logo and colour on client-facing reports
 }
 
 var All = map[string]Limits{
@@ -45,12 +53,13 @@ var All = map[string]Limits{
 		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true},
 	"pro": {Name: "Pro", WeeklyReports: true, OriginalCap: 80, ReplyCap: 300, MaxPostReads: 390,
 		NicheTrends: true, Ideas: 5, Competitors: 3, MidWeekCheck: true, HistoryMonths: 0,
-		WeekOverWeek: true, FullReplyStats: true},
+		WeekOverWeek: true, FullReplyStats: true, CampaignPosts: 5},
 	// Agency: one bill, up to 5 X accounts (your own + 4 clients), each with a
 	// weekly report. Per-account caps sit a little below Creator so 5 maxed-out
 	// accounts still leave a healthy margin.
 	"agency": {Name: "Agency", WeeklyReports: true, OriginalCap: 40, ReplyCap: 100, MaxPostReads: 150,
-		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 5},
+		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 5,
+		CampaignPosts: 20, WhiteLabel: true},
 }
 
 // CompetitorPostCap is how many of each competitor's posts one report reads.

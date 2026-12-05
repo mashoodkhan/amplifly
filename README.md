@@ -82,7 +82,7 @@ Plan limits live in `internal/plans`. Margins, worst cases and assumptions are i
 `internal/billing` creates checkout sessions (user id in metadata), verifies webhooks (Standard Webhooks HMAC, 5 min replay window) and maps subscription status to plans. **Only verified webhooks change a plan.** Out-of-order events are ignored, cancelled plans keep access until the paid period ends, and failed payments (on hold) drop to Free. Users manage or cancel billing in Dodo's customer portal. Deleting an account cancels the subscription first, then revokes X access, then deletes all data.
 
 ## Site pages
-`/` landing + pricing, `/sample`, `/privacy`, `/terms` (drafts filled from `LEGAL_NAME`, `LEGAL_COUNTRY`, `SUPPORT_EMAIL`, `PRODUCT_NAME`), `/app` dashboard (reports, plan, billing, settings, delete account).
+`/brands` + `/app/campaigns` campaign reports (paste creators' post links → scorecard, verdicts, fair prices, comment reactions; `internal/campaign`), `/c/{id}` campaign report pages, Agency white-label branding. `/` landing + pricing, `/sample`, `/privacy`, `/terms` (drafts filled from `LEGAL_NAME`, `LEGAL_COUNTRY`, `SUPPORT_EMAIL`, `PRODUCT_NAME`), `/app` dashboard (reports, plan, billing, settings, delete account).
 
 Launch checklist (what to sign up for and where to paste keys): **`docs/launch.md`**.
 

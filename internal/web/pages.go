@@ -52,7 +52,7 @@ type pageData struct {
 
 func (s *Server) data(r *http.Request) pageData {
 	d := pageData{Product: s.Cfg.ProductName, Support: s.Cfg.SupportEmail, LegalName: s.Cfg.LegalName,
-		Country: s.Cfg.LegalCountry, Updated: "November 29, 2026", Plans: planCards(), Agency: agencyCard(), Free: plans.Get("free"),
+		Country: s.Cfg.LegalCountry, Updated: "December 5, 2026", Plans: planCards(), Agency: agencyCard(), Free: plans.Get("free"),
 		Billing: s.Cfg.BillingEnabled(), Year: time.Now().Year()}
 	if u, ok := s.currentUser(r); ok {
 		d.User = &u
@@ -70,6 +70,10 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <div class="card" style="margin:16px 0"><h3>Your reports</h3>
 {{range .Reports}}<p><a href="/r/{{.ID}}"><b>{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</b></a>{{if .Partial}} <span class="sub">(first report)</span>{{end}}<br><span class="sub">{{.Headline}}</span></p>
 {{else}}{{if .User.FreeReportNote}}<p class="sub">{{.User.FreeReportNote}}</p>{{else}}<p class="sub">Your first report is being made. Refresh in a minute.</p>{{end}}{{end}}</div>
+
+{{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Campaign reports</h3>
+<p class="sub">Paid creators to post about a launch? Paste their post links and see what each post really did, who to book again and what to pay next time.</p>
+<p><a class="btn ghost small" href="/app/campaigns">Open campaign reports</a></p></div>{{end}}
 
 {{if .Agency}}<div class="card" style="margin:16px 0"><h3>Client accounts <span class="sub" style="font-weight:400">({{len .Linked}} of {{.Slots}})</span></h3>
 {{if not .AgencyActive}}<div class="notice">Your plan no longer includes client accounts, so their weekly reports are paused. Choose Agency again to restart them.</div>{{end}}
@@ -107,12 +111,14 @@ var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<sect
 <li><b>From X, with your permission (read-only):</b> your X user ID, username, display name, follower and following counts, account creation date, and your posts and replies from the period a report covers, with their metrics (impressions, likes, reposts, replies, bookmarks, profile clicks, link clicks).</li>
 <li><b>Access tokens</b> X gives us so we can read this data. They are stored encrypted.</li>
 <li><b>What you give us:</b> email address (optional, for report emails and email sign-in), timezone and niche. Sign-in links are single-use, expire in 15 minutes, and we keep only a one-way hash of them.</li>
+<li><b>Campaign reports:</b> the post links you paste, the fees you enter, and public data X shows about those posts: their public metrics, the authors' public profiles and earlier public posts, and public replies and quote posts.</li>
+<li><b>Branding (Agency):</b> the name, colour and logo you upload for your reports.</li>
 <li><b>Billing:</b> handled by Dodo Payments. We receive your customer and subscription IDs, plan and status, and the email you used at checkout. We never see or store your card details.</li>
 <li><b>A session cookie</b> to keep you signed in. We don't use advertising or tracking cookies.</li></ul>
 <h2>How we use it</h2><p>Only to make and deliver your reports, run your account and billing, prevent abuse, and provide support. We don't sell your data or use it for advertising.</p>
 <h2>Who processes it for us</h2><ul>
 <li><b>X Corp.</b> (X API): source of your data.</li>
-<li><b>xAI</b> (Grok API): receives your report statistics and the text of selected posts to write the explanations and post ideas.</li>
+<li><b>xAI</b> (Grok API): receives your report statistics and the text of selected posts to write the explanations and post ideas, and, for campaign reports, the text of public replies and quote posts so they can be labelled (positive, negative, question).</li>
 <li><b>Dodo Payments:</b> payments, as Merchant of Record.</li>
 <li><b>Resend:</b> sends report and sign-in emails.</li>
 <li><b>Our hosting provider:</b> stores the app's data.</li></ul>

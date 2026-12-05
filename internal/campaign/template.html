@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.C.Name}} · campaign report{{if not .Brand}} · Amplifly{{end}}</title>
+{{if not .Brand}}<link rel="icon" href="/favicon.svg" type="image/svg+xml">{{end}}
+{{if .Running}}<meta http-equiv="refresh" content="8">{{end}}
+<style>
+  @font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
+  @font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
+  :root { --ink:#0F1419; --sub:#5B616E; --line:#E6E8EC; --sky:{{.Accent}}; --tint:#E6F4FE; --fog:#F3F5F7; --up:#0E9F6E; --down:#E5484D; --warn:#B86E00;
+          --display:"Anton","Arial Narrow",Impact,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#F3F6F9; color:var(--ink); font:15.5px/1.55 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--ink); text-decoration:underline; text-decoration-color:var(--sky); text-decoration-thickness:1.5px; text-underline-offset:3px; }
+  .wrap { position:relative; max-width:860px; margin:0 auto; padding:24px 20px 56px; }
+  .backdrop { position:absolute; left:0; right:0; top:0; height:420px; z-index:-1; overflow:hidden; background:linear-gradient(180deg,#DCEFFD 0%,rgba(243,246,249,0) 100%); }
+  .backdrop:before { content:""; position:absolute; inset:0; background:radial-gradient(circle,rgba(15,20,25,.12) 1.1px,transparent 1.3px) 0 0/20px 20px;
+    -webkit-mask-image:linear-gradient(180deg,#000 20%,transparent 90%); mask-image:linear-gradient(180deg,#000 20%,transparent 90%); }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:12px; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:800; font-size:15px; text-decoration:none; }
+  .brand img.logo { max-height:34px; max-width:160px; object-fit:contain; }
+  .toolbar button { font:inherit; font-size:13px; font-weight:700; background:#fff; border:1.5px solid var(--ink); border-radius:8px; padding:6px 12px; cursor:pointer; color:var(--ink); }
+  .banner { background:#fff; border:1px solid #E4E9EF; padding:22px; border-radius:16px; text-align:center; }
+  .banner.fail { border-color:#F5C2C4; background:#FFF6F6; }
+
+  .hero { background:var(--ink); color:#fff; border-radius:20px; padding:24px 22px 20px; margin-bottom:14px; position:relative; overflow:hidden; }
+  .hero:after { content:""; position:absolute; right:-60px; bottom:-90px; width:260px; height:260px; border-radius:50%; background:radial-gradient(circle,var(--sky),transparent 70%); opacity:.55; }
+  .hero > * { position:relative; z-index:1; }
+  .who { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .who h1 { font-family:var(--display); font-weight:400; font-size:34px; line-height:1.05; margin:0; }
+  .who span { color:#9AA3AE; font-size:14px; }
+  .headline { font-size:20px; line-height:1.4; font-weight:700; margin:12px 0 18px; max-width:36em; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .kpi { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:11px 12px; }
+  .kpi .label { color:#9AA3AE; font-size:12.5px; }
+  .kpi .value { font-family:var(--display); font-size:28px; line-height:1.1; }
+  .cap { display:block; color:#9AA3AE; font-size:12px; line-height:1.35; }
+
+  section { background:#fff; border:1px solid #E4E9EF; border-radius:18px; padding:20px; margin-bottom:14px; box-shadow:0 1px 2px rgba(15,20,25,.04); }
+  .sh { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .sh h2 { margin:0; font-size:19px; letter-spacing:-.01em; }
+  .sh p { margin:1px 0 0; color:var(--sub); font-size:13px; }
+  .ic { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; flex:none; }
+  .c-sky { background:#E6F4FE; color:var(--sky); } .c-green { background:#E3F6EE; color:#0E9F6E; } .c-violet { background:#EFEAFE; color:#6E56CF; } .c-amber { background:#FFF2D6; color:#B86E00; }
+
+  .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; min-width:640px; }
+  th { text-align:left; color:var(--sub); font-weight:500; font-size:12px; padding:6px 8px 6px 0; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:10px 8px 10px 0; border-bottom:1px solid var(--line); vertical-align:middle; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  td .h { font-weight:700; } td .s { color:var(--sub); font-size:12px; }
+  .bar { height:5px; background:#EEF1F4; border-radius:99px; overflow:hidden; margin-top:5px; min-width:60px; }
+  .bar i { display:block; height:100%; background:var(--sky); border-radius:99px; }
+  .v { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .v.book { background:#E3F6EE; color:#0B7A55; } .v.maybe { background:#FFF2D6; color:#8A5300; } .v.skip { background:#FDECEE; color:#B4232A; }
+  .lo { color:var(--down); font-weight:700; } .hi { color:var(--up); font-weight:700; }
+
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .card { border:1.5px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .card.book { border-color:#9ADBC2; } .card.skip { border-color:#F3B4B7; }
+  .card .top2 { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .card ul { margin:0; padding-left:18px; font-size:14px; } .card li { margin-bottom:5px; }
+  .fair { margin-top:10px; padding:8px 11px; background:var(--fog); border-radius:10px; font-size:13.5px; }
+
+  .stack { display:flex; height:12px; border-radius:99px; overflow:hidden; background:#EEF1F4; margin:8px 0 6px; }
+  .stack i { display:block; height:100%; } .stack .p { background:var(--up); } .stack .u { background:#C9D1DA; } .stack .g { background:var(--down); }
+  .legend { color:var(--sub); font-size:12.5px; display:flex; gap:14px; flex-wrap:wrap; }
+  .legend b { color:var(--ink); }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  .fact { background:var(--fog); border-radius:12px; padding:11px 12px; font-size:13px; color:var(--sub); }
+  .fact b { display:block; color:var(--ink); font-family:var(--display); font-weight:400; font-size:28px; line-height:1.1; }
+  .q { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; } .q:last-child { border-bottom:0; }
+  ol.steps { margin:0; padding-left:20px; } ol.steps li { margin-bottom:9px; }
+  .note { color:var(--sub); font-size:13px; margin-top:10px; }
+  footer { color:var(--sub); font-size:12px; text-align:center; margin-top:30px; line-height:1.6; }
+
+  @media (max-width:640px) { .kpis { grid-template-columns:1fr 1fr; } .cards, .facts { grid-template-columns:1fr; } .headline { font-size:18px; } .who h1 { font-size:28px; } }
+  @media print {
+    @page { margin:12mm; } body { -webkit-print-color-adjust:exact; print-color-adjust:exact; background:#fff; }
+    .backdrop, .toolbar { display:none; } section { box-shadow:none; } .wrap { max-width:none; padding:0; }
+    .card, tr, .kpis, .sh, .fact { break-inside:avoid; } table { min-width:0; } a { text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="wrap">
+<div class="top">
+  {{if .Brand}}<span class="brand">{{if .Brand.Logo}}<img class="logo" src="{{.LogoURL}}" alt="{{.Brand.Name}}">{{else}}{{.Brand.Name}}{{end}}</span>
+  {{else}}<a class="brand" href="{{.BaseURL}}/"><img src="/favicon.svg" alt="" width="24" height="24">Amplifly</a>{{end}}
+  {{if .R}}<div class="toolbar"><button type="button" onclick="window.print()">Download PDF</button></div>{{end}}
+</div>
+
+{{if .Running}}
+<div class="banner"><h2 style="margin:0 0 6px">Reading {{len .C.Entries}} {{plural (len .C.Entries) "post" "posts"}}…</h2><p style="margin:0;color:var(--sub)">This takes about a minute. The page refreshes by itself.</p></div>
+{{else if .Failed}}
+<div class="banner fail"><h2 style="margin:0 0 6px">This report couldn't be made</h2><p style="margin:0;color:var(--sub)">{{.C.Error}}</p></div>
+{{else}}{{with .R}}
+<div class="hero">
+  <div class="who"><h1>{{$.C.Name}}</h1><span>{{if $.C.Brand}}{{$.C.Brand}} · {{end}}{{$.DateRange}}</span></div>
+  <p class="headline">{{.Headline}}</p>
+  <div class="kpis">
+    <div class="kpi"><div class="label">Views</div><div class="value">{{compact .TotalViews}}</div><span class="cap">across {{len .Rows}} {{plural (len .Rows) "post" "posts"}}</span></div>
+    <div class="kpi"><div class="label">Engagement</div><div class="value">{{pct .EngRate}}</div><span class="cap">{{int .TotalEng}} likes, replies, reposts, quotes, saves</span></div>
+    {{if .HasCPM}}<div class="kpi"><div class="label">Spent</div><div class="value">{{money .TotalFees}}</div><span class="cap">on {{.FeesFor}} {{plural .FeesFor "post" "posts"}}</span></div>
+    <div class="kpi"><div class="label">Cost per 1k views</div><div class="value">{{money .CPM}}</div><span class="cap">across paid posts</span></div>
+    {{else}}<div class="kpi"><div class="label">Creators</div><div class="value">{{$.Creators}}</div><span class="cap">add fees to see costs</span></div>
+    <div class="kpi"><div class="label">Comments read</div><div class="value">{{.Reactions.Read}}</div><span class="cap">replies and quote posts</span></div>{{end}}
+  </div>
+</div>
+
+<section>
+  <div class="sh"><span class="ic c-sky"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg></span><div><h2>Creator scorecard</h2><p>Each post against that creator's usual reach</p></div></div>
+  <div class="scroll"><table>
+    <tr><th>Creator</th><th class="n">Views</th><th class="n">vs their usual</th><th class="n">Engagement</th>{{if .HasCPM}}<th class="n">Paid</th><th class="n">Per 1k views</th>{{end}}<th>Book again?</th></tr>
+    {{range .Rows}}<tr>
+      <td><a class="h" href="{{.URL}}">@{{.Username}}</a><div class="s">{{compact .Followers}} followers · {{.PostedAt.Format "Jan 2"}}</div></td>
+      <td class="n">{{compact .Views}}<div class="bar"><i style="width:{{share .ShareOfViews}}%"></i></div></td>
+      <td class="n">{{if .HasUsual}}<span class="{{usualClass .VsUsual}}">{{vsUsual .VsUsual}}</span><div class="s">usual {{compact .UsualViews}}</div>{{else}}<span class="s">not enough history</span>{{end}}</td>
+      <td class="n">{{pct .EngRate}}</td>
+      {{if $.R.HasCPM}}<td class="n">{{if .HasFee}}{{money .Fee}}{{else}}<span class="s">—</span>{{end}}</td><td class="n">{{if .HasCPM}}{{money .CPM}}{{else}}<span class="s">—</span>{{end}}</td>{{end}}
+      <td><span class="v {{.Verdict}}">{{verdict .Verdict}}</span></td>
+    </tr>{{end}}
+  </table></div>
+  <p class="note">"Usual" is the median views of each creator's last original posts before this one. Engagement is likes, replies, reposts, quotes and saves as a share of views.</p>
+</section>
+
+<section>
+  <div class="sh"><span class="ic c-green"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><h2>Who to book again</h2><p>Why, and what they're worth next time</p></div></div>
+  <div class="cards">
+  {{range .Rows}}<div class="card {{.Verdict}}">
+    <div class="top2"><a class="h" href="{{.URL}}"><b>@{{.Username}}</b></a><span class="v {{.Verdict}}">{{verdict .Verdict}}</span></div>
+    <ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>
+    {{if .HasFairPrice}}<div class="fair">Fair price next time: <b>{{money .FairPrice}}</b>{{if .HasFee}} (you paid {{money .Fee}}){{end}}</div>{{end}}
+  </div>{{end}}
+  </div>
+  {{if .HasCPM}}<p class="note">Fair price = this campaign's average cost per 1,000 views × the creator's usual views per post, rounded to $10.</p>{{end}}
+</section>
+
+<section>
+  <div class="sh"><span class="ic c-violet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg></span><div><h2>What people said</h2><p>From {{.Reactions.Read}} replies and quote posts</p></div></div>
+  {{with .Reactions}}{{if .Classified}}
+  <div class="stack"><i class="p" style="width:{{share (ratio .Positive .Read)}}%"></i><i class="u" style="width:{{share (ratio .Neutral .Read)}}%"></i><i class="g" style="width:{{share (ratio .Negative .Read)}}%"></i></div>
+  <div class="legend"><span><b>{{.Positive}}</b> positive</span><span><b>{{.Neutral}}</b> neutral</span><span><b>{{.Negative}}</b> negative</span></div>
+  <div class="facts">
+    <div class="fact"><b>{{.Buying}}</b>said they'd try or buy, or asked where to get it</div>
+    <div class="fact"><b>{{.Replies}}</b>replies read</div>
+    <div class="fact"><b>{{.Quotes}}</b>quote posts read</div>
+  </div>
+  {{if .Questions}}<h3 style="margin:18px 0 4px;font-size:15px">Questions people asked</h3>
+  {{range .Questions}}<div class="q"><span>{{.Label}}</span><b>{{.N}}×</b></div>{{end}}{{end}}
+  {{else if .Read}}<p>{{.Read}} comments read ({{.Replies}} replies, {{.Quotes}} quote posts). Sentiment and questions appear when the AI writer is switched on.</p>
+  {{else}}<p class="note" style="margin-top:0">No replies or quote posts could be read for these posts.</p>{{end}}
+  {{if .OldPosts}}<p class="note">{{.OldPosts}} {{plural .OldPosts "post was" "posts were"}} over 7 days old, so {{plural .OldPosts "its" "their"}} replies couldn't be read (X only searches the last 7 days). Quote posts were still read. Run the report within a week of posting for the full picture.</p>{{end}}
+  {{end}}
+</section>
+
+{{if .NextSteps}}<section>
+  <div class="sh"><span class="ic c-amber"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><div><h2>Next campaign</h2><p>From the numbers above</p></div></div>
+  <ol class="steps">{{range .NextSteps}}<li>{{.}}</li>{{end}}</ol>
+</section>{{end}}
+
+{{if .Missing}}<section><h2 style="font-size:16px;margin:0 0 8px">Posts that couldn't be read</h2>
+  <p class="note" style="margin-top:0">Deleted, protected or wrong links. They're left out of every number above.</p>
+  <ul>{{range .Missing}}<li style="word-break:break-all">{{.}}</li>{{end}}</ul></section>{{end}}
+
+<footer>
+  Numbers are X's public metrics, read {{$.ReadAt}}. Views are X's view count. Link clicks and sales aren't public, so they're not here.<br>
+  {{if not $.Brand}}Made with Amplifly · AI only labels comments; every number is counted from the data.{{end}}
+</footer>
+{{end}}{{end}}
+</div>
+</body>
+</html>

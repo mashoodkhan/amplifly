@@ -52,7 +52,7 @@ var midweekHTML string
 
 var midweekPage = template.Must(template.New("midweek").Funcs(funcs).Parse(midweekHTML))
 
-func renderMidweek(r *Report, baseURL string) ([]byte, error) {
+func renderMidweek(r *Report, baseURL string, b brandView) ([]byte, error) {
 	if r.Midweek == nil {
 		return nil, fmt.Errorf("midweek report %s has no data", r.ID)
 	}
@@ -62,6 +62,7 @@ func renderMidweek(r *Report, baseURL string) ([]byte, error) {
 		M       stats.Midweek
 		Lines   []string
 		BaseURL string
-	}{r, *r.Midweek, r.Insights.Do, baseURL})
+		brandView
+	}{r, *r.Midweek, r.Insights.Do, baseURL, b})
 	return buf.Bytes(), err
 }

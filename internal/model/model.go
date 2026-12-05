@@ -85,6 +85,8 @@ type User struct {
 	// It has no billing of its own: its plan comes from the owner, and its
 	// reports are emailed to the owner.
 	OwnerID string `json:"owner_id,omitempty"`
+	// Brand is the agency's own branding for client-facing reports (white-label).
+	Brand *Brand `json:"brand,omitempty"`
 	// Competitors are X usernames (without @) tracked on plans that include it.
 	Competitors []string `json:"competitors,omitempty"`
 	// Billing (Dodo Payments). Plan is set only by verified webhooks.
@@ -101,6 +103,14 @@ type User struct {
 	AccessTokenEnc  string    `json:"access_token_enc,omitempty"`
 	RefreshTokenEnc string    `json:"refresh_token_enc,omitempty"`
 	TokenExpiry     time.Time `json:"token_expiry"`
+}
+
+// Brand replaces Amplifly's name, logo and accent colour on reports an agency
+// sends to its clients.
+type Brand struct {
+	Name  string `json:"name"`
+	Color string `json:"color,omitempty"` // #RRGGBB
+	Logo  string `json:"logo,omitempty"`  // data:image/png;base64,... (PNG or JPEG, small)
 }
 
 // Account is a point-in-time snapshot of the X profile.

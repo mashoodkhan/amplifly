@@ -33,7 +33,9 @@ type Server struct {
 	Runner  *pipeline.Runner
 	Billing *billing.Client // nil when Dodo isn't configured
 	Mail    Mailer          // nil when email isn't configured (no email sign-in)
-	Log     *slog.Logger
+	// CampaignRun makes a campaign report; nil uses Runner.RunCampaign (tests set it).
+	CampaignRun func(ctx context.Context, id string) error
+	Log         *slog.Logger
 
 	billingMu sync.Mutex
 	linkMu    sync.Mutex // serialises adding agency accounts (slot counting)
@@ -88,6 +90,12 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/settings", s.sameOrigin(s.requireUser(s.saveSettings)))
 	mux.HandleFunc("GET /r/{id}", s.viewReport)
 	mux.HandleFunc("POST /r/{id}/share", s.sameOrigin(s.requireUser(s.toggleShare)))
+	mux.HandleFunc("GET /app/campaigns", s.requireUser(s.campaignsPage))
+	mux.HandleFunc("POST /app/campaigns", s.sameOrigin(s.requireUser(s.createCampaign)))
+	mux.HandleFunc("POST /app/brand", s.sameOrigin(s.requireUser(s.saveBrand)))
+	mux.HandleFunc("GET /c/{id}", s.viewCampaign)
+	mux.HandleFunc("POST /c/{id}/share", s.sameOrigin(s.requireUser(s.shareCampaign)))
+	mux.HandleFunc("POST /c/{id}/delete", s.sameOrigin(s.requireUser(s.deleteCampaign)))
 	mux.HandleFunc("POST /admin/run", s.admin(s.adminRun))
 	mux.HandleFunc("POST /admin/plan", s.admin(s.adminPlan))
 	return securityHeaders(mux)
@@ -389,7 +397,12 @@ func (s *Server) viewReport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	html, err := report.Render(rep, s.Cfg.BaseURL)
+	// Client accounts of an agency show the agency's branding (white-label).
+	var brand *model.Brand
+	if acct, ok, _ := s.Store.GetUser(rep.UserID); ok && acct.OwnerID != "" {
+		brand = s.brandFor(acct.OwnerID)
+	}
+	html, err := report.RenderBranded(rep, s.Cfg.BaseURL, brand)
 	if err != nil {
 		s.Log.Error("render report", "id", rep.ID, "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)

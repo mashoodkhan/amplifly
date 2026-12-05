@@ -3,6 +3,8 @@ package web
 import (
 	"html/template"
 	"net/http"
+
+	"amplifly/internal/plans"
 )
 
 // /creators and /brands: short pages linked from the top menu.
@@ -60,31 +62,26 @@ var creatorsTmpl = template.Must(template.New("creators").Parse(pageHead + audie
 
 var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceCSS + `
 <section class="aud-hero"><div class="w">
-  <span class="aud-tag soon">For brands · coming soon</span>
+  <span class="aud-tag">For brands and agencies</span>
   <h1>See which creators actually moved the needle.</h1>
-  <p class="lede">You pay creators to post about your launch. {{.Product}} will show you what each post really did, who is worth booking again, and what a fair price looks like next time.</p>
-  <div class="ctas"><a class="btn" href="#early-access">Get early access</a><a class="btn ghost" href="/#pricing">See the Agency plan</a></div>
+  <p class="lede">Paste the links to your creators' posts. {{.Product}} shows what each post really did against that creator's usual reach, what people said, who's worth booking again and what a fair price looks like.</p>
+  <div class="ctas"><a class="btn" href="/app/campaigns">Make a campaign report</a><a class="btn ghost" href="/#pricing">See pricing</a></div>
 </div></section>
 <main class="w page">
 <div class="flow">
-  <div class="feat"><h3>Paste your campaign posts</h3><p>Drop in the links to every creator post from your launch.</p></div>
-  <div class="feat"><h3>See the real result</h3><p>Views, quotes and replies for each post, and what people actually said about you.</p></div>
-  <div class="feat"><h3>Worth booking again?</h3><p>Each creator scored on real reach and reactions, not follower count.</p></div>
-  <div class="feat"><h3>Know what to pay</h3><p>A fair price suggestion per creator, based on what their posts delivered.</p></div>
+  <div class="feat"><h3>Paste your campaign posts</h3><p>One link per line, with what you paid if you want costs. Up to 20 posts per report.</p></div>
+  <div class="feat"><h3>See the real result</h3><p>Views and engagement for each post, compared with that creator's usual posts, so a flop can't hide behind a big follower count.</p></div>
+  <div class="feat"><h3>Worth booking again?</h3><p>A clear yes, maybe or no for every creator, with the numbers behind it.</p></div>
+  <div class="feat"><h3>Know what to pay</h3><p>Cost per 1,000 views for each creator and a fair price for next time.</p></div>
 </div>
-<section id="early-access" class="early">
-  <div><h2>Get early access</h2><p class="sub">Brand campaign reports open to a small group first. Tell us where to reach you.</p></div>
-  <form method="post" action="/waitlist" class="card">
-    <input type="hidden" name="kind" value="brand">
-    <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@brand.com">
-    <label for="company">Brand or company</label><input id="company" name="company" maxlength="100" autocomplete="organization">
-    <label for="note">What do you want to measure? <span class="sub">(optional)</span></label><input id="note" name="note" maxlength="300" placeholder="e.g. our launch with 6 creators on X">
-    <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
-    <button class="btn" type="submit">Request early access</button>
-  </form>
-</section>
-<div class="band"><div><h2>Need reports for your brand today?</h2><p>The Agency plan covers {{with .Agency}}up to {{.L.Accounts}} accounts{{else}}several accounts{{end}}, your brand's and your creators', with a full report for each every Friday.</p></div>
-<a class="btn" href="/#pricing">See the Agency plan</a></div>
+<div class="feats" style="grid-template-columns:repeat(3,1fr)">
+  <div class="feat"><div class="ic">` + icVoice + `</div><h3>What people said</h3><p>Replies and quote posts read for you: positive or negative, who said they'd buy, and the questions people kept asking.</p></div>
+  <div class="feat"><div class="ic">` + icCheck + `</div><h3>Your brand on it</h3><p>On Agency, reports carry your logo and colours, so you can send them to clients as your own.</p></div>
+  <div class="feat"><div class="ic">` + icChart + `</div><h3>Numbers you can trust</h3><p>Every number comes from X and is counted by us. AI only reads the comments; it never makes up a figure.</p></div>
+</div>
+<div class="band"><div><h2>Included with Pro and Agency.</h2><p>Pro: {{.ProPosts}} creator posts a month. Agency: {{.AgencyPosts}} a month, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
+<a class="btn" href="/#pricing">See pricing</a></div>
+<p class="sub">Views, likes, replies, reposts, quotes and saves are public on X, so creators don't need to connect anything. Link clicks and sales aren't public, so they're not in the report. Replies can only be read for posts from the last 7 days.</p>
 </main>` + layoutBottom))
 
 func (s *Server) creators(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +90,8 @@ func (s *Server) creators(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) brands(w http.ResponseWriter, r *http.Request) {
-	d := s.data(r)
-	brandsTmpl.Execute(w, d)
+	brandsTmpl.Execute(w, struct {
+		pageData
+		ProPosts, AgencyPosts int
+	}{s.data(r), plans.Get("pro").CampaignPosts, plans.Get("agency").CampaignPosts})
 }

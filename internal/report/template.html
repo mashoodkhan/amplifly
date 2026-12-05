@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@{{.R.Username}} · Amplifly · {{.R.WindowLabel}}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>@{{.R.Username}} · {{if .BrandName}}{{.BrandName}}{{else}}Amplifly{{end}} · {{.R.WindowLabel}}</title>{{if not .BrandName}}<link rel="icon" href="/favicon.svg" type="image/svg+xml">{{end}}
 <style>
   @font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
   @font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
-  :root { --ink:#0F1419; --sub:#5B616E; --line:#E6E8EC; --sky:#1D9BF0; --tint:#E6F4FE; --fog:#F3F5F7; --up:#0E9F6E; --down:#E5484D; --warn:#C77C02;
+  :root { --ink:#0F1419; --sub:#5B616E; --line:#E6E8EC; --sky:{{.Accent}}; --tint:#E6F4FE; --fog:#F3F5F7; --up:#0E9F6E; --down:#E5484D; --warn:#C77C02;
           --display:"Anton","Arial Narrow",Impact,sans-serif; --text:var(--ink); --accent:var(--sky); --good:var(--up); --bad:var(--down); }
   * { box-sizing:border-box; }
   body { margin:0; background:#F3F6F9; color:var(--ink); font:15.5px/1.55 "DM Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
@@ -146,7 +146,8 @@
 <div class="wrap">
 
 <div class="top">
-  <a class="brand" href="{{.BaseURL}}/"><img src="/favicon.svg" alt="" width="24" height="24">Amplifly</a>
+  {{if .BrandName}}<span class="brand">{{if .LogoURL}}<img src="{{.LogoURL}}" alt="{{.BrandName}}" style="max-height:34px;max-width:160px;object-fit:contain">{{else}}{{.BrandName}}{{end}}</span>
+  {{else}}<a class="brand" href="{{.BaseURL}}/"><img src="/favicon.svg" alt="" width="24" height="24">Amplifly</a>{{end}}
   <div class="toolbar"><button type="button" onclick="window.print()">Download PDF</button></div>
 </div>
 {{if .R.Sample}}<div class="banner">Sample report with made-up data, to show what a real report looks like.</div>{{end}}

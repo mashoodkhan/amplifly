@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@{{.R.Username}} · Amplifly · Tuesday check</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>@{{.R.Username}} · {{if .BrandName}}{{.BrandName}}{{else}}Amplifly{{end}} · Tuesday check</title>{{if not .BrandName}}<link rel="icon" href="/favicon.svg" type="image/svg+xml">{{end}}
 <style>
   @font-face{font-family:"Anton";src:url(/fonts/anton.woff) format("woff");font-display:swap}
   @font-face{font-family:"DM Sans";src:url(/fonts/dmsans.woff) format("woff");font-weight:100 1000;font-display:swap}
@@ -25,7 +25,7 @@
 </head>
 <body><div class="wrap">
 <div class="noprint" style="text-align:right;margin-bottom:10px"><button type="button" onclick="window.print()" style="font:inherit;font-size:13px;font-weight:600;background:#fff;border:1px solid #cfd9de;border-radius:999px;padding:6px 14px;cursor:pointer">Download PDF</button></div>
-<div class="brand">Amplifly · Tuesday check</div>
+<div class="brand">{{if .BrandName}}{{.BrandName}}{{else}}Amplifly{{end}} · Tuesday check</div>
 <h1>@{{.R.Username}}</h1>
 <div class="range">{{.R.WindowLabel}} so far</div>
 <div class="card headline">{{.R.Insights.Headline}}</div>

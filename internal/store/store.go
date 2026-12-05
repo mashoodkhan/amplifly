@@ -272,6 +272,9 @@ func (s *FileStore) DeleteUser(id string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.deleteOwnerCampaigns(id); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, r := range rs {

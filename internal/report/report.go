@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"amplifly/internal/campaign"
 	"amplifly/internal/insights"
+	"amplifly/internal/model"
 	"amplifly/internal/numfmt"
 	"amplifly/internal/plans"
 	"amplifly/internal/stats"
@@ -166,15 +168,41 @@ type view struct {
 	CompCap    int
 	TopMax     int64 // best post's impressions, for post bars
 	CompMax    int64 // largest avg impressions in the comparison, for bars
+	brandView
 }
 
-// Render returns the full HTML page for a report.
-func Render(r *Report, baseURL string) ([]byte, error) {
+// brandView is the white-label part of a page: empty means Amplifly branding.
+type brandView struct {
+	BrandName string
+	LogoURL   template.URL
+	Accent    template.CSS
+}
+
+func makeBrand(b *model.Brand) brandView {
+	v := brandView{Accent: "#1D9BF0"}
+	if b == nil || strings.TrimSpace(b.Name) == "" {
+		return v
+	}
+	v.BrandName = b.Name
+	if c := campaign.SafeColor(b.Color); c != "" {
+		v.Accent = template.CSS(c)
+	}
+	if u, ok := campaign.SafeLogo(b.Logo); ok {
+		v.LogoURL = u
+	}
+	return v
+}
+
+// Render returns the full HTML page for a report with Amplifly branding.
+func Render(r *Report, baseURL string) ([]byte, error) { return RenderBranded(r, baseURL, nil) }
+
+// RenderBranded renders with an agency's white-label brand (nil = Amplifly).
+func RenderBranded(r *Report, baseURL string, brand *model.Brand) ([]byte, error) {
 	if r.Kind == "midweek" {
-		return renderMidweek(r, baseURL)
+		return renderMidweek(r, baseURL, makeBrand(brand))
 	}
 	s := r.Stats
-	v := view{R: r, S: s, G: s.Signals, BaseURL: baseURL, CompCap: plans.CompetitorPostCap}
+	v := view{R: r, S: s, G: s.Signals, BaseURL: baseURL, CompCap: plans.CompetitorPostCap, brandView: makeBrand(brand)}
 	if d := s.Summary.FollowersDelta; d != nil {
 		v.FDelta, v.HasFDelta = *d, true
 	}

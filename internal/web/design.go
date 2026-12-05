@@ -56,8 +56,9 @@ ul.ticks li.no{color:var(--sub)}ul.ticks li.no:before{content:"–"}
 .notice{background:var(--tint);border:1px solid #A9D8F8;padding:12px 16px;border-radius:10px;margin:14px 0}
 .legal{max-width:720px}.legal h1{font-size:clamp(44px,6vw,72px);margin:10px 0 6px}.legal h2{font-family:var(--body);font-weight:700;font-size:21px;letter-spacing:-.01em;margin:30px 0 8px;line-height:1.3}
 .legal p,.legal li{color:#2B2F38}
-input,select{width:100%;padding:11px 13px;border:1.5px solid #C9CDD4;border-radius:10px;font:inherit;background:#fff}
-input:focus{border-color:var(--ink);outline:none}
+input,select,textarea{width:100%;padding:11px 13px;border:1.5px solid #C9CDD4;border-radius:10px;font:inherit;background:#fff}
+textarea{resize:vertical;line-height:1.5;font-size:14px}
+input:focus,textarea:focus{border-color:var(--ink);outline:none}
 label{display:block;font-size:14px;color:var(--sub);margin:14px 0 5px}
 
 /* footer */
@@ -121,6 +122,7 @@ const pricingBlock = `
       <li>Tone check and {{.L.Ideas}} post ideas</li>
       {{if .L.Competitors}}<li>Compare with {{.L.Competitors}} competitors</li>{{end}}
       {{if .L.MidWeekCheck}}<li>Tuesday check on your week so far</li>{{end}}
+      {{if .L.CampaignPosts}}<li>Campaign reports: {{.L.CampaignPosts}} creator posts a month</li>{{end}}
     </ul>
     {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
@@ -130,7 +132,7 @@ const pricingBlock = `
 </div>
 {{with .Agency}}<div class="plan agency">
   <div><span class="tag">For agencies and brand teams</span><h3>{{.Name}}</h3><div class="price">${{.Monthly}}<small>a month</small></div><p class="sub small">or ${{.Year}} a year</p></div>
-  <ul class="ticks"><li>Up to {{.L.Accounts}} accounts on one bill, yours and your clients'</li><li>A full report for every account, every Friday</li><li>Every report sent to you, ready to forward as a PDF</li><li>Up to {{.L.OriginalCap}} posts and {{.L.ReplyCap}} replies per account a week</li></ul>
+  <ul class="ticks"><li>Up to {{.L.Accounts}} accounts on one bill, yours and your clients'</li><li>A full report for every account, every Friday</li><li>Every report sent to you, ready to forward as a PDF</li><li>Campaign reports: {{.L.CampaignPosts}} creator posts a month</li><li>Your logo and colours on client reports</li></ul>
   <div>{{if $.User}}{{if and $.Billing (not $.User.OwnerID)}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
       <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}

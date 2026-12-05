@@ -43,6 +43,21 @@ to the owner.
 - Tuesday check: original posts only, ≤ 50 post reads + 1 user read ≈ $0.26/week. No AI.
 Both are inside the Pro worst case above.
 
+## Campaign reports (built)
+Paste creators' post links (up to 20 per report) and get views vs each creator's usual reach, engagement, cost per 1,000 views, a book-again verdict, a fair price, and what people said in replies and quotes.
+
+Worst case per post: 1 lookup + 25 replies + 15 quotes + 15 earlier posts for the creator's usual reach = **56 post reads = $0.28**, plus one user read per creator. Comment labelling is one Grok call per 60 comments (a few cents per campaign).
+
+| Plan | Campaign posts / month | Worst-case cost | Worst-case margin |
+|---|---|---|---|
+| Pro | 5 | $1.40 | 26% (was 34%) |
+| Agency | 20 | $5.60 | 26% (was 41%) |
+
+Failed reports don't count toward the monthly allowance. Replies are only read for posts under 7 days old (X's recent search), so older posts cost less.
+
+## White-label (Agency)
+Agency customers set a name, colour and PNG/JPG logo (200 KB max, checked by content, stored as a data URL). It replaces Amplifly branding on campaign reports and on their client accounts' weekly and Tuesday reports, including shared links and PDFs. It stops when the plan ends.
+
 ## Free account checker (`/check`)
 Each fresh check reads 1 profile + up to 20 posts ≈ $0.11. Results are cached for 24h per handle (repeat checks are free),
 and fresh checks are capped at `CHECKER_PER_IP` per visitor (default 3) and `CHECKER_DAILY_LIMIT` per day (default 30,

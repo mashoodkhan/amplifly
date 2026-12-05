@@ -71,6 +71,8 @@ The check also runs on its own: `docker compose exec app /server check`.
       ```
       Your X id: `sudo ls /var/lib/docker/volumes/amplifly_appdata/_data/users` (file names are X ids).
 - [ ] The report email arrives and isn't in spam.
+- [ ] Campaign report: set your plan to Agency with the admin plan call, open **Campaign reports**, paste 2–3 recent creator posts with fees, and check the views match each post on X.
+- [ ] White-label: on Agency, set a name, colour and logo, then open the campaign report in a private window (after turning on sharing). No Amplifly branding should show.
 - [ ] Delete a second test account: it disappears from X → Settings → Connected apps.
 
 ## 4. Go live
