@@ -4,6 +4,7 @@ package web
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -311,11 +312,33 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 			defer cancel()
 			if _, err := s.Runner.Run(ctx, id, window.Signup(time.Now(), loc)); err != nil {
 				s.Log.Error("signup report failed", "user", id, "err", err)
+				if errors.Is(err, xapi.ErrNoCredits) {
+					s.queueSignupReport(id)
+				}
 			}
 		}(u.ID, u.Timezone)
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
+
+// queueSignupReport marks a first report to be retried by the scheduler and
+// tells the user it's on its way.
+func (s *Server) queueSignupReport(id string) {
+	s.billingMu.Lock() // serialises user writes from the web side
+	defer s.billingMu.Unlock()
+	u, ok, err := s.Store.GetUser(id)
+	if err != nil || !ok {
+		return
+	}
+	u.SignupPending = true
+	u.FreeReportNote = QueuedNote
+	if err := s.Store.UpsertUser(u); err != nil {
+		s.Log.Error("queue signup report", "user", id, "err", err)
+	}
+}
+
+// QueuedNote is shown on the dashboard while a first report waits for X credits.
+const QueuedNote = "A lot of people joined at once, so your first report is in a short queue. It will be ready within a few hours. Check back here."
 
 // freeReportBlocked returns a reason when a free report should not be made.
 // Each one costs up to ~$0.37, so new/throwaway accounts and signup floods are capped.

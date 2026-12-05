@@ -185,3 +185,16 @@ func TestPricingShowsPacks(t *testing.T) {
 		t.Fatal("pricing page has no credit packs")
 	}
 }
+
+func TestQueuedFirstReportNote(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.queueSignupReport("42")
+	u, _, _ := s.Store.GetUser("42")
+	if !u.SignupPending || u.FreeReportNote != QueuedNote {
+		t.Fatalf("not queued: %+v", u)
+	}
+	if _, body := getPage(t, app.URL+"/app", testSession(s, "42")); !strings.Contains(body, "short queue") {
+		t.Fatal("dashboard doesn't say the first report is queued")
+	}
+}

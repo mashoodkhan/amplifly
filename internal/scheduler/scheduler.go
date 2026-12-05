@@ -9,6 +9,7 @@ package scheduler
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"amplifly/internal/report"
 	"amplifly/internal/store"
 	"amplifly/internal/window"
+	"amplifly/internal/xapi"
 )
 
 type Scheduler struct {
@@ -83,7 +85,14 @@ func (s *Scheduler) tick(ctx context.Context) {
 			}
 		}()
 	}
+	if xapi.NoCredits() {
+		s.Log.Warn("X credits are used up: skipping this round, reports wait until they're topped up")
+		return
+	}
 	for _, u := range users {
+		if u.SignupPending && s.shouldTry(u.ID, model.Window{Key: "signup"}, now) {
+			run(u, model.Window{Key: "signup"}, "queued first report", s.runSignup)
+		}
 		lim := plans.Get(store.PlanFor(s.Store, u, now))
 		if !lim.WeeklyReports {
 			continue
@@ -104,6 +113,31 @@ func (s *Scheduler) tick(ctx context.Context) {
 		}
 	}
 	wg.Wait()
+}
+
+// runSignup makes a first report that was queued when X credits ran out, then
+// clears the queue flag.
+func (s *Scheduler) runSignup(ctx context.Context, userID string, _ model.Window) (*report.Report, error) {
+	u, ok, err := s.Store.GetUser(userID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	loc, err := time.LoadLocation(u.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	rep, err := s.Runner.Run(ctx, userID, window.Signup(time.Now(), loc))
+	if err != nil && !strings.Contains(err.Error(), "already exists") {
+		return nil, err
+	}
+	if u, ok, gerr := s.Store.GetUser(userID); gerr == nil && ok {
+		u.SignupPending = false
+		u.FreeReportNote = ""
+		if uerr := s.Store.UpsertUser(u); uerr != nil {
+			return rep, uerr
+		}
+	}
+	return rep, nil
 }
 
 // shouldTry backs off for an hour after a failure so a broken token or an API

@@ -213,7 +213,10 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 			s.checks.refund(ip)
 			s.Log.Warn("checker lookup", "handle", h, "err", err)
 			d.Notice = "X didn't answer. Please try again in a minute."
-			render(http.StatusBadGateway)
+			if errors.Is(err, xapi.ErrNoCredits) {
+				d.Notice = "The free checker is very busy right now. Please try again in a few hours."
+			}
+			render(http.StatusServiceUnavailable)
 			return
 		}
 		d.Notice = "We couldn't find a public account called @" + h + "."
@@ -223,7 +226,11 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 	posts, err := c.PublicPosts(ctx, acct.ID, time.Time{}, time.Time{}, checkerPosts)
 	if err != nil {
 		s.Log.Warn("checker posts", "handle", h, "err", err)
+		s.checks.refund(ip)
 		d.Notice = "X didn't answer. Please try again in a minute."
+		if errors.Is(err, xapi.ErrNoCredits) {
+			d.Notice = "The free checker is very busy right now. Please try again in a few hours."
+		}
 		render(http.StatusBadGateway)
 		return
 	}

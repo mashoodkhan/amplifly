@@ -62,6 +62,9 @@ func (r *Runner) RunCampaign(ctx context.Context, cs store.Campaigns, id string)
 		if errors.Is(err, xapi.ErrUnauthorized) {
 			msg = "We couldn't read X right now. Try again later, or email support if it keeps happening."
 		}
+		if errors.Is(err, xapi.ErrNoCredits) {
+			msg = "We're very busy right now and couldn't make this report. Try again in a few hours."
+		}
 		if r.Log != nil {
 			r.Log.Error("campaign", "id", id, "err", err)
 		}

@@ -96,8 +96,11 @@ type User struct {
 	LastBillingEventAt time.Time `json:"last_billing_event_at,omitempty"` // ignore out-of-order webhooks
 
 	// FreeReportNote explains why no free report was made (abuse guards).
-	FreeReportNote string    `json:"free_report_note,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
+	FreeReportNote string `json:"free_report_note,omitempty"`
+	// SignupPending: the first report couldn't be made yet (X credits ran
+	// out); the scheduler retries it every hour.
+	SignupPending bool      `json:"signup_pending,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 
 	// Encrypted OAuth tokens (see internal/crypto).
 	AccessTokenEnc  string    `json:"access_token_enc,omitempty"`

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // timezones work even in minimal containers
@@ -70,6 +71,29 @@ func main() {
 	var mailer *email.Resend
 	if cfg.ResendAPIKey != "" {
 		mailer = email.NewResend(cfg.ResendAPIKey, cfg.EmailFrom)
+	}
+
+	// When X credits run out, reports pause and catch up later; tell the owner
+	// (at most every 3 hours) so they can top up.
+	var lastAlert atomic.Int64
+	xapi.OnNoCredits = func() {
+		now := time.Now().Unix()
+		last := lastAlert.Load()
+		if now-last < 3*3600 || !lastAlert.CompareAndSwap(last, now) {
+			return
+		}
+		log.Error("X API credits are used up: top up at console.x.com. Reports are paused and catch up once topped up.")
+		if mailer == nil || cfg.SupportEmail == "" {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		body := `<p>X says the API credits for ` + cfg.ProductName + ` are used up (or the spending cap was hit).</p>
+<p>Until you top up: weekly reports, first reports for new sign-ups and campaign reports wait. Nothing is lost: they retry every hour and catch up on their own once there are credits again. Campaign reports that failed gave their credits back.</p>
+<p>Top up in the X developer console, then wait up to 30 minutes.</p>`
+		if err := mailer.Send(ctx, cfg.SupportEmail, cfg.ProductName+": X API credits are used up", body); err != nil {
+			log.Error("credits alert email", "err", err)
+		}
 	}
 
 	runner := &pipeline.Runner{Cfg: cfg, Store: st, OAuth: oauth, Box: box, Grok: g, Mailer: mailer, Log: log,

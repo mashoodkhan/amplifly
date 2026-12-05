@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"amplifly/internal/model"
@@ -56,10 +57,57 @@ func New(token string, cost *Cost) *Client {
 // ErrUnauthorized means the token is invalid or expired and should be refreshed.
 var ErrUnauthorized = errors.New("x api: unauthorized")
 
+// ErrNoCredits means the X developer account has run out of pay-per-use
+// credits (or hit its spending cap). Every call fails until it's topped up.
+var ErrNoCredits = errors.New("x api: out of credits")
+
+// OnNoCredits, when set, is called (in its own goroutine) each time X says the
+// credits are used up. main uses it to email the owner.
+var OnNoCredits func()
+
+var noCreditsAt atomic.Int64 // unix seconds of the last out-of-credits answer
+
+// CreditsPause is how long callers hold off after X says the credits are used
+// up, so hundreds of queued reports don't keep asking.
+const CreditsPause = 30 * time.Minute
+
+// NoCredits reports whether X said the credits were used up in the last
+// CreditsPause. A successful call clears it.
+func NoCredits() bool {
+	at := noCreditsAt.Load()
+	return at != 0 && time.Since(time.Unix(at, 0)) < CreditsPause
+}
+
+// ResetNoCredits clears the pause (tests, or after topping up).
+func ResetNoCredits() { noCreditsAt.Store(0) }
+
+func markNoCredits() {
+	noCreditsAt.Store(time.Now().Unix())
+	if OnNoCredits != nil {
+		go OnNoCredits()
+	}
+}
+
+// outOfCredits recognises X's answers for a drained pay-per-use balance or a
+// spending cap: 402, or 429/403 that name credits or a usage cap.
+func outOfCredits(status int, body []byte) bool {
+	if status == http.StatusPaymentRequired {
+		return true
+	}
+	if status != http.StatusTooManyRequests && status != http.StatusForbidden {
+		return false
+	}
+	b := strings.ToLower(string(body))
+	return strings.Contains(b, "credit") || strings.Contains(b, "usagecapexceeded") || strings.Contains(b, "usage cap") || strings.Contains(b, "spend")
+}
+
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
 	u := c.base + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
+	}
+	if NoCredits() {
+		return ErrNoCredits // don't ask again until the pause is over
 	}
 	for attempt := 0; attempt < 3; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -75,7 +123,11 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		resp.Body.Close()
 		switch {
 		case resp.StatusCode == http.StatusOK:
+			noCreditsAt.Store(0)
 			return json.Unmarshal(body, out)
+		case outOfCredits(resp.StatusCode, body):
+			markNoCredits()
+			return ErrNoCredits
 		case resp.StatusCode == http.StatusUnauthorized:
 			return ErrUnauthorized
 		case resp.StatusCode == http.StatusTooManyRequests:
