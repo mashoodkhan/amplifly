@@ -57,6 +57,7 @@ HARD RULES
 - The "tone" section lists exact pattern counts. Do not say any post "is AI-generated"; say it "may read as generic or AI-written".
 - Be specific to their posts. No generic social media tips.
 - Write casually and directly, like a smart friend. Short sentences. No hype words.
+- If stats.coverage is set, the plan only read part of the week (see coverage). Don't call the totals "this week's" totals and don't compare them with last week; say they cover the posts and replies that were read.
 
 Return ONLY a JSON object:
 {
@@ -361,7 +362,14 @@ func Rules(f Facts) Insights {
 
 	in.Headline = fmt.Sprintf("You got %s impressions from %d posts and %d replies this week.",
 		numfmt.Compact(sum.Impressions), sum.Originals, sum.Replies)
+	if s.Coverage != "" {
+		in.Headline = fmt.Sprintf("You got %s impressions from the %d posts and %d replies we read.",
+			numfmt.Compact(sum.Impressions), sum.Originals, sum.Replies)
+	}
 	for _, d := range s.Deltas {
+		if s.Coverage != "" {
+			break // a partial week can't be compared with last week
+		}
 		if d.Metric == "impressions" && d.Pct != nil && *d.Pct != 0 {
 			dir := "up"
 			v := *d.Pct

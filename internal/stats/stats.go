@@ -5,6 +5,7 @@
 package stats
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -116,7 +117,11 @@ type Stats struct {
 	Signals         Signals       `json:"signals"`
 	RepliesCapped   bool          `json:"replies_capped"`
 	OriginalsCapped bool          `json:"originals_capped"`
-	Notes           []string      `json:"notes"`
+	// Coverage says which part of the week a capped report actually read,
+	// e.g. "Posts from Nov 27 · replies from Dec 3, 2 PM (your latest 30)".
+	// Empty when nothing was cut off.
+	Coverage string   `json:"coverage,omitempty"`
+	Notes    []string `json:"notes"`
 }
 
 // Input is everything Compute needs.
@@ -211,6 +216,7 @@ func Compute(in Input) Stats {
 		}
 	}
 	sum.Originals = len(originals)
+	s.Coverage = coverage(originals, replies, in.OriginalsCapped, in.RepliesCapped, in.Window, loc)
 	sum.EngagementRatePct = pct(sum.Engagements, sum.Impressions)
 	sum.AvgOriginalImpressions = avg(sum.OriginalImpressions, len(originals))
 	var origEng int64
@@ -225,6 +231,17 @@ func Compute(in Input) Stats {
 		d := sum.Followers - in.Prev.Followers
 		sum.FollowersDelta = &d
 		s.Deltas = deltas(*in.Prev, *sum)
+		if s.Coverage != "" {
+			// Part of the week wasn't read, so totals can't be compared with
+			// last week. Follower count is always complete.
+			var keep []Delta
+			for _, d := range s.Deltas {
+				if d.Metric == "followers" {
+					keep = append(keep, d)
+				}
+			}
+			s.Deltas = keep
+		}
 	}
 
 	user := in.Account.Username
@@ -411,6 +428,36 @@ func replyTargets(replies []model.Post) []ReplyTarget {
 		out = out[:5]
 	}
 	return out
+}
+
+// coverage describes the time span a capped report really covers.
+func coverage(originals, replies []model.Post, origCapped, repCapped bool, w model.Window, loc *time.Location) string {
+	if !origCapped && !repCapped {
+		return ""
+	}
+	earliest := func(ps []model.Post) time.Time {
+		var t time.Time
+		for _, p := range ps {
+			if t.IsZero() || p.CreatedAt.Before(t) {
+				t = p.CreatedAt
+			}
+		}
+		return t
+	}
+	from := func(ps []model.Post, capped bool) string {
+		if !capped || len(ps) == 0 {
+			return "from " + w.Start.In(loc).Format("Jan 2")
+		}
+		return "from " + earliest(ps).In(loc).Format("Jan 2, 3 PM")
+	}
+	part := func(label string, ps []model.Post, capped bool, noun string) string {
+		s := label + " " + from(ps, capped)
+		if capped {
+			s += fmt.Sprintf(" (your latest %d %s)", len(ps), noun)
+		}
+		return s
+	}
+	return part("Posts", originals, origCapped, "posts") + " · " + part("replies", replies, repCapped, "replies")
 }
 
 func notes(s Stats) []string {

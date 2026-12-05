@@ -154,7 +154,7 @@
 {{if .R.Partial}}<div class="banner">Your first report. Posts from the last couple of days may still be growing.</div>{{end}}
 
 <div class="hero">
-  <div class="who"><h1>@{{.R.Username}}</h1><span>{{.R.WindowLabel}}</span></div>
+  <div class="who"><h1>@{{.R.Username}}</h1><span>{{.R.WindowLabel}}{{if .S.Coverage}}<br><small>{{.S.Coverage}}</small>{{end}}</span></div>
   {{with .R.Insights.Headline}}<p class="headline">{{.}}</p>{{end}}
   <div class="kpis">
     <div class="kpi"><div class="label">Impressions</div><div class="value">{{compact .S.Summary.Impressions}}</div>{{delta .S.Deltas "impressions"}}</div>
@@ -163,7 +163,7 @@
     {{if .G.HasFollows}}<div class="kpi"><div class="label">Follow rate</div><div class="value">{{dec .G.FollowsPer10}}</div><span class="cap">new followers per 10k views</span></div>
     {{else}}<div class="kpi"><div class="label">Active days</div><div class="value">{{.G.ActiveDays}}/{{.G.WindowDays}}</div><span class="cap">days you showed up</span></div>{{end}}
   </div>
-  <div class="sub-line">{{.S.Summary.Originals}} {{plural .S.Summary.Originals "post" "posts"}} and {{.S.Summary.Replies}} {{plural .S.Summary.Replies "reply" "replies"}} this week{{if .S.Summary.ThreadParts}}, plus {{.S.Summary.ThreadParts}} thread {{plural .S.Summary.ThreadParts "part" "parts"}}{{end}}. Impressions here are the views on what you posted this week, so far.{{if or .S.RepliesCapped .S.OriginalsCapped}} You posted more than your plan reads, so this covers your latest {{if .S.OriginalsCapped}}{{.S.Summary.Originals}} posts{{end}}{{if and .S.OriginalsCapped .S.RepliesCapped}} and {{end}}{{if .S.RepliesCapped}}{{.S.Summary.Replies}} replies{{end}} only.{{end}} X's own analytics count every view this week, including views on older posts, so its total is usually higher.</div>
+  <div class="sub-line">{{.S.Summary.Originals}} {{plural .S.Summary.Originals "post" "posts"}} and {{.S.Summary.Replies}} {{plural .S.Summary.Replies "reply" "replies"}} this week{{if .S.Summary.ThreadParts}}, plus {{.S.Summary.ThreadParts}} thread {{plural .S.Summary.ThreadParts "part" "parts"}}{{end}}. Impressions here are the views on what you posted, so far.{{if .S.Coverage}} You posted more than your plan reads, so this report covers: {{.S.Coverage}}.{{end}} X's own analytics count every view this week, including views on older posts, so its total is usually higher.</div>
 </div>
 
 <section>

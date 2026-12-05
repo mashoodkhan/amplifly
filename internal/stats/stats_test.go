@@ -141,3 +141,27 @@ func TestSignals(t *testing.T) {
 		t.Fatalf("days: %+v", g)
 	}
 }
+
+func TestCoverageWhenCapped(t *testing.T) {
+	loc := time.UTC
+	w := model.Window{Start: time.Date(2026, 11, 27, 0, 0, 0, 0, loc), End: time.Date(2026, 12, 4, 0, 0, 0, 0, loc)}
+	posts := []model.Post{
+		{ID: "1", Kind: model.KindPost, CreatedAt: time.Date(2026, 11, 28, 10, 0, 0, 0, loc), Impressions: 1000},
+		{ID: "2", Kind: model.KindReply, CreatedAt: time.Date(2026, 12, 3, 14, 0, 0, 0, loc), Impressions: 50},
+		{ID: "3", Kind: model.KindReply, CreatedAt: time.Date(2026, 12, 3, 18, 0, 0, 0, loc), Impressions: 50},
+	}
+	prev := &Summary{Impressions: 5000, Followers: 10}
+	s := Compute(Input{Posts: posts, Window: w, Loc: loc, RepliesCapped: true, Prev: prev, Account: model.Account{Followers: 12}})
+	want := "Posts from Nov 27 · replies from Dec 3, 2 PM (your latest 2 replies)"
+	if s.Coverage != want {
+		t.Fatalf("coverage %q, want %q", s.Coverage, want)
+	}
+	for _, d := range s.Deltas {
+		if d.Metric != "followers" {
+			t.Fatalf("partial week compared with last week: %s", d.Metric)
+		}
+	}
+	if Compute(Input{Posts: posts, Window: w, Loc: loc}).Coverage != "" {
+		t.Fatal("coverage set without a cap")
+	}
+}
