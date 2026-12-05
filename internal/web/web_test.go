@@ -228,7 +228,7 @@ func TestPagesRender(t *testing.T) {
 		}
 		b, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if p == "/" && (!strings.Contains(string(b), "$12") || !strings.Contains(string(b), "Recommended")) {
+		if p == "/" && (!strings.Contains(string(b), "$15") || !strings.Contains(string(b), "Recommended")) {
 			t.Fatal("pricing missing from landing page")
 		}
 		if strings.Contains(string(b), "<no value>") {

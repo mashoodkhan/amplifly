@@ -78,7 +78,7 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 	if len(f.created) != 8 {
 		t.Fatalf("created %d products, want 8", len(f.created))
 	}
-	want := map[string]int{"Amplifly Creator (monthly)": 1200, "Amplifly Agency (yearly)": 49000, "Amplifly Starter (monthly)": 700}
+	want := map[string]int{"Amplifly Creator (monthly)": 1500, "Amplifly Agency (yearly)": 99000, "Amplifly Starter (monthly)": 700}
 	for _, c := range f.created {
 		if cents, ok := want[c.Name]; ok && c.Cents != cents {
 			t.Errorf("%s = %d cents, want %d", c.Name, c.Cents, cents)
@@ -88,7 +88,7 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 		}
 	}
 	m := envMap(env.String())
-	if len(f.createdPacks) != 3 || f.createdPacks[1].Cents != 7900 || f.createdPacks[1].Metadata["amplifly_key"] != "credits50" {
+	if len(f.createdPacks) != 3 || f.createdPacks[1].Cents != 14900 || f.createdPacks[1].Metadata["amplifly_key"] != "credits50" {
 		t.Fatalf("packs: %+v", f.createdPacks)
 	}
 	if len(m) != 12 || m["DODO_PRODUCT_CREDITS50"] == "" || m["DODO_PRODUCT_PRO_YEARLY"] == "" || !strings.HasPrefix(m["DODO_WEBHOOK_SECRET"], "whsec_") {

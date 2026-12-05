@@ -102,6 +102,6 @@ Launch checklist (what to sign up for and where to paste keys): **`docs/launch.m
 
 ## Plans
 
-Starter $7, Creator $12, Pro $24, **Agency $49** (up to 5 X accounts on one bill). Limits live in `internal/plans`; margins in `docs/pricing.md` (`python3 tools/margin.py`).
+Starter $7, Creator $15, Pro $29, **Agency $99**, plus pay-per-post credit packs ($39 / $149 / $449) (up to 5 X accounts on one bill). Limits live in `internal/plans`; margins in `docs/pricing.md` (`python3 tools/margin.py`).
 
 Agency flow: the owner copies an invite link from `/app` (valid 7 days) and sends it to a client. The client signs in with X through it, and the account is added under the owner (read-only). Added accounts follow the owner's plan, their reports are emailed to the owner, and the owner can remove them any time. Deleting the owner's account removes its client accounts too.

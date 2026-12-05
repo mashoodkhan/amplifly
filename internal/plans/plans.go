@@ -6,13 +6,12 @@
 // payment fees and sales tax (see docs/pricing.md):
 //
 //	Starter  $1.60/mo   ($7  -> ~$5.01 net, 68% margin)
-//	Creator  $5.72/mo   ($12 -> ~$8.88 net, 36% margin)
-//	Pro      $11.99/mo  ($24 -> ~$18.16 net, 34% margin)
-//	Agency   $22.10/mo  ($49 -> ~$37.49 net, 41% margin; 5 accounts at $4.42 each)
+//	Creator  $5.72/mo   ($15 -> 49% margin, yearly $150 -> 41%)
+//	Pro      $13.59/mo  ($29 -> 38% margin, yearly $290 -> 27%; incl. 5 campaign posts)
+//	Agency   $28.48/mo  ($99 -> 63% margin, yearly $990 -> 55%; 5 accounts + 20 campaign posts)
 //
-// Campaign reports add at most campaign.ReadsPerPost (56) post reads per post,
-// $0.28 each: Pro 5 posts = $1.40 (margin 34% -> 26%), Agency 20 posts = $5.60
-// (41% -> 26%). Comment labelling is a few cents of Grok per campaign.
+// A campaign post costs at most about $0.32 (campaign.ReadsPerPost = 56 post
+// reads, one user read, comment labelling). python3 tools/margin.py has the math.
 //
 // If X or xAI raise prices, lower these caps or raise prices, then re-run the
 // margin check before changing anything here.
@@ -112,9 +111,9 @@ var Paid = []string{"starter", "creator", "pro", "agency"}
 // the Dodo products and docs/pricing.md.
 var PriceUSD = map[string][2]int{
 	"starter": {7, 70},
-	"creator": {12, 120},
-	"pro":     {24, 240},
-	"agency":  {49, 490},
+	"creator": {15, 150},
+	"pro":     {29, 290},
+	"agency":  {99, 990},
 }
 
 // Pack is a one-time credit pack: 1 credit = 1 creator post in a campaign
@@ -122,7 +121,7 @@ var PriceUSD = map[string][2]int{
 //
 // Worst case per credit: campaign.ReadsPerPost (56) post reads = $0.28, plus
 // one user read and a share of comment labelling, about $0.32. After payment
-// fees and 20% sales tax (worst case), each pack keeps a margin of 60% or more
+// fees and 20% sales tax (worst case), each pack keeps a margin of 80% or more
 // (python3 tools/margin.py). Keep prices in sync with the Dodo products.
 type Pack struct {
 	Key      string // used in forms and Dodo metadata, e.g. "credits50"
@@ -131,9 +130,9 @@ type Pack struct {
 }
 
 var Packs = []Pack{
-	{Key: "credits10", Credits: 10, PriceUSD: 19},
-	{Key: "credits50", Credits: 50, PriceUSD: 79},
-	{Key: "credits200", Credits: 200, PriceUSD: 249},
+	{Key: "credits10", Credits: 10, PriceUSD: 39},
+	{Key: "credits50", Credits: 50, PriceUSD: 149},
+	{Key: "credits200", Credits: 200, PriceUSD: 449},
 }
 
 // PackByKey finds a pack.
@@ -149,7 +148,7 @@ func PackByKey(key string) (Pack, bool) {
 // PerCreditCents is the pack price per credit in cents, rounded.
 func (p Pack) PerCreditCents() int { return (p.PriceUSD*100 + p.Credits/2) / p.Credits }
 
-// PerCredit is the price per credit for display, e.g. "$1.58".
+// PerCredit is the price per credit for display, e.g. "$2.98".
 func (p Pack) PerCredit() string {
 	c := p.PerCreditCents()
 	return fmt.Sprintf("$%d.%02d", c/100, c%100)

@@ -23,14 +23,14 @@ Re-check with `python3 tools/margin.py` whenever X API, xAI or Dodo prices chang
 | Plan | Worst cost/mo | Price | Worst margin |
 |---|---|---|---|
 | Starter | $1.60 | $7 | 68% |
-| Creator | $5.72 | $12 | 36% |
-| Pro | $11.99 | $24 | 34% |
-| Agency (5 accounts maxed out) | $22.08 | $49 | 41% |
+| Creator | $5.72 | $15 | 49% |
+| Pro (incl. 5 campaign posts) | $13.59 | $29 | 38% |
+| Agency (5 accounts + 20 campaign posts maxed out) | $28.48 | $99 | 63% |
 
 USD only. Keep Dodo's local-currency pricing off (or check margins first) so nobody pays a converted price below these.
 A typical Creator user (about 15 posts and 60 replies a week) costs about $2.14/month.
 
-Annual plans ($70 / $120 / $240 / $490 per year) stay profitable at worst case (64% / 26% / 22% / 30%).
+Annual plans ($70 / $150 / $290 / $990 per year) stay profitable at worst case (64% / 41% / 27% / 55%).
 
 ## Agency
 One subscription, up to 5 X accounts (the owner's + 4 clients). The owner shares an invite link from the dashboard
@@ -60,9 +60,9 @@ Campaign reports on any plan, Free included, without a subscription. **1 credit 
 
 | Pack | Price | Per post | Worst-case cost | Worst-case margin |
 |---|---|---|---|---|
-| 10 credits | $19 | $1.90 | $3.20 | 78% |
-| 50 credits | $79 | $1.58 | $16.00 | 74% |
-| 200 credits | $249 | $1.25 | $64.00 | 67% |
+| 10 credits | $39 | $3.90 | $3.20 | 89% |
+| 50 credits | $149 | $2.98 | $16.00 | 86% |
+| 200 credits | $449 | $2.25 | $64.00 | 82% |
 
 Worst case per credit: 56 post reads + 1 user read + comment labelling ≈ $0.32. Net revenue assumes 20% tax-inclusive and 4% + 1.5% + 40¢ fees.
 

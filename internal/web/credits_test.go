@@ -181,7 +181,7 @@ func TestPricingShowsPacks(t *testing.T) {
 	defer done()
 	withPacks(s)
 	_, body := getPage(t, app.URL+"/")
-	if !strings.Contains(body, "Pay per post") || !strings.Contains(body, "$1.58 a post") || !strings.Contains(body, "Sign in to buy") {
+	if !strings.Contains(body, "Pay per post") || !strings.Contains(body, "$2.98 a post") || !strings.Contains(body, "Sign in to buy") {
 		t.Fatal("pricing page has no credit packs")
 	}
 }
