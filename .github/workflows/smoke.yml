@@ -1,0 +1,25 @@
+# Checks the live site as a visitor: pages, prices, sample report, phone
+# layout and security. Never signs in or pays. Runs daily and on demand
+# (Actions tab -> smoke -> Run workflow) right after a deploy.
+name: smoke
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/smoke
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node smoke.mjs
