@@ -12,6 +12,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -68,5 +69,21 @@ func MidweekReady(username, headline, link string) (subject, body string) {
 <p><a href="%s" style="display:inline-block;background:#0f1419;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">See your check</a></p>
 <p style="color:#536471;font-size:12px">Your full report arrives Friday.</p>
 </div>`, html.EscapeString(username), html.EscapeString(headline), html.EscapeString(link))
+	return subject, body
+}
+
+// AlgoUpdate tells a customer X changed its algorithm.
+func AlgoUpdate(date string, points []string, link string) (subject, body string) {
+	subject = "X changed its algorithm (" + date + ")"
+	var b strings.Builder
+	for _, p := range points {
+		b.WriteString(`<li style="margin-bottom:6px">` + html.EscapeString(p) + `</li>`)
+	}
+	body = fmt.Sprintf(`<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1419">
+<h2 style="margin:0 0 12px">X updated its algorithm on %s</h2>
+<ul style="font-size:15px;padding-left:18px">%s</ul>
+<p><a href="%s" style="display:inline-block;background:#0f1419;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">See what it means for you</a></p>
+<p style="color:#536471;font-size:12px">From X's public ranking code. Your next report shows it too.</p>
+</div>`, html.EscapeString(date), b.String(), html.EscapeString(link))
 	return subject, body
 }

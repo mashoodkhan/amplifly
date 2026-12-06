@@ -625,8 +625,20 @@ func promptFor(n int) string {
 	if n <= 0 {
 		return strings.Replace(systemPrompt, "Give exactly POSTS_N ideas.", `Return "ideas": [] (no posts on this plan).`, 1)
 	}
-	return strings.Replace(systemPrompt, "POSTS_N", fmt.Sprint(n), 1)
+	return strings.Replace(systemPrompt, "POSTS_N", fmt.Sprint(n), 1) + algoRules
 }
+
+// algoRules is how X's public ranking code scores posts, so ready posts are
+// written for it. Kept free of numbers so the number check stays strict.
+const algoRules = `
+
+WRITE THE POSTS FOR HOW X RANKS (from X's public ranking code)
+- Replies and quotes count far more than likes: end some posts with a real question people want to answer.
+- Posts people share by DM or copy-link travel far: make some posts worth sending to a friend.
+- Time spent reading counts, and X favours posts read to the end: strong first line, no filler.
+- "Not interested", mutes and reports hurt a lot: no bait, no mass-tagging, nothing off-topic.
+- A bare link earns little: put the value in the post itself, never only a link.
+- Posts only live about two days in For You, so every post must stand on its own.`
 
 func firstLine(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {

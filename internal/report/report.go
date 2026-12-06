@@ -2,6 +2,7 @@
 package report
 
 import (
+	"amplifly/internal/algo"
 	"bytes"
 	_ "embed"
 	"fmt"
@@ -42,6 +43,8 @@ type Report struct {
 	// Kind is "" for weekly and signup reports, "midweek" for the Tuesday check.
 	Kind    string         `json:"kind,omitempty"`
 	Midweek *stats.Midweek `json:"midweek,omitempty"`
+	// Algo is the X algorithm section (Creator and Agency).
+	Algo *algo.Brief `json:"algo,omitempty"`
 }
 
 //go:embed template.html

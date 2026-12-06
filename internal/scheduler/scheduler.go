@@ -7,6 +7,7 @@
 package scheduler
 
 import (
+	"amplifly/internal/algo"
 	"context"
 	"errors"
 	"fmt"
@@ -32,6 +33,10 @@ type Scheduler struct {
 	Slot        time.Duration // wake-up slot, default 30m (aligned to the clock)
 	Concurrency int
 	Log         *slog.Logger
+	// TrackAlgo turns on the X algorithm update check (off in tests).
+	TrackAlgo bool
+	// AlgoFetch reads X's algorithm repo; nil means GitHub.
+	AlgoFetch algo.Fetcher
 
 	mu       sync.Mutex
 	attempts map[string]time.Time // user+window -> last failed attempt
@@ -76,6 +81,9 @@ func (s *Scheduler) tick(ctx context.Context) {
 		return
 	}
 	now := time.Now()
+	if s.TrackAlgo {
+		go s.checkAlgo(ctx, now)
+	}
 	sem := make(chan struct{}, s.Concurrency)
 	var wg sync.WaitGroup
 	run := func(u model.User, w model.Window, kind string, fn func(context.Context, string, model.Window) (*report.Report, error)) {

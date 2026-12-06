@@ -104,6 +104,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/campaigns", s.sameOrigin(s.requireUser(s.createCampaign)))
 	mux.HandleFunc("POST /app/brand", s.sameOrigin(s.requireUser(s.saveBrand)))
 	mux.HandleFunc("GET /c/{id}", s.viewCampaign)
+	mux.HandleFunc("GET /app/algorithm", s.requireUser(s.algorithmPage))
 	mux.HandleFunc("GET /app/launches", s.requireUser(s.launchesPage))
 	mux.HandleFunc("POST /app/launches", s.sameOrigin(s.requireUser(s.createLaunch)))
 	mux.HandleFunc("GET /l/{id}", s.requireUser(s.viewLaunch))

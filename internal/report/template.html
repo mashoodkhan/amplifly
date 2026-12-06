@@ -123,6 +123,11 @@
   td{padding:6px 0;border-bottom:1px solid var(--line)}
   td.n,th.n{text-align:right}
   ul.trends{margin:0;padding-left:16px;font-size:13.5px}ul.trends li{margin-bottom:5px}
+  .aupd{border-radius:10px;background:var(--paper);padding:10px 12px;margin-bottom:8px;font-size:13px}
+  .aupd.new{background:#F1EEFF;color:#2E2483}.aupd p{margin:4px 0 0}
+  .apt{border-top:1px solid var(--line)}.apt summary{cursor:pointer;padding:9px 0;font-weight:700;font-size:13.5px;list-style:none}
+  .apt summary::-webkit-details-marker{display:none}.apt summary:after{content:"+";float:right;color:var(--sub)}.apt[open] summary:after{content:"–"}
+  .apt p{margin:0 0 6px;font-size:13px}.apt .ado{color:#1A7F4B;font-weight:600;margin-bottom:10px}
   .pdfnav{display:none}
   .dayp{border-top:1px solid var(--line)}
   .dayp summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;padding:10px 0;font-weight:800;font-size:13px;letter-spacing:.03em}
@@ -142,7 +147,7 @@
   .pp .from a{text-decoration:none;color:var(--ink)}
   .upsell{background:linear-gradient(180deg,#F4F2FF,#fff)!important;border-color:#DCD5FF!important}
   .cta{display:inline-block;background:#0F1419;color:#fff;font-weight:700;font-size:13.5px;text-decoration:none;border-radius:9px;padding:8px 14px}
-  @media print{.upsell,.pact{display:none}.dayp>*{display:block}}
+  @media print{.upsell,.pact{display:none}.dayp>*,.apt>*{display:block}}
   footer{color:var(--faint);font-size:11.5px;text-align:center;margin-top:18px;line-height:1.6}
 
   @media (max-width:420px){.dd,.two{grid-template-columns:1fr}}
@@ -347,7 +352,7 @@
   {{if and (not .Plan) (not .BrandName)}}
   <div class="tile upsell">
     <h2>Want posts ready to go?</h2>
-    <p class="q">On Creator you get 14 posts every week, 2 a day at your best times, written in your voice from what worked for you. Tap once to post on X.</p>
+    <p class="q">On Creator you get 14 posts every week, 2 a day at your best times, written in your voice from what worked for you. Tap once to post on X. You also get how X's algorithm ranks posts, and an email when X changes it.</p>
     <p style="margin:10px 0 0"><a class="cta" href="{{.BaseURL}}/app?upgrade=creator">Get Creator, $15 a month</a></p>
   </div>
   {{end}}
@@ -357,6 +362,17 @@
     <h2>Working in your niche right now</h2>
     <p class="q">Trends across X, not exact numbers</p>
     <ul class="trends">{{range .R.Insights.NicheTrends}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+  {{end}}
+
+  {{with .R.Algo}}
+  <div class="tile algo">
+    <h2>How X ranks posts now</h2>
+    {{with .Latest}}<div class="aupd{{if $.R.Algo.LatestNew}} new{{end}}"><b>{{if $.R.Algo.LatestNew}}New update{{else}}Latest update{{end}}, {{.Date}}</b>{{range .Points}}<p>{{.}}</p>{{end}}</div>{{end}}
+    {{range .Points}}
+    <details class="apt"><summary>{{.Title}}</summary><p>{{.Body}}</p><p class="ado">{{.Do}}</p></details>
+    {{end}}
+    <p class="q" style="margin:10px 0 0">From X's public ranking code. <a href="{{$.BaseURL}}/app/algorithm">All rules and updates</a></p>
   </div>
   {{end}}
 </div>

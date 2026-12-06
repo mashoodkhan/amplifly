@@ -112,7 +112,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	sched := &scheduler.Scheduler{Store: st, Runner: runner, SendHour: cfg.SendHour, Log: log}
+	sched := &scheduler.Scheduler{Store: st, Runner: runner, SendHour: cfg.SendHour, Log: log, TrackAlgo: true}
 	go sched.Start(ctx)
 
 	httpSrv := &http.Server{Addr: cfg.Addr, Handler: srv.Routes(),

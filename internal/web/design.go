@@ -125,6 +125,7 @@ const pricingBlock = `
       <li {{if not .L.Ideas}}class="no"{{end}}>{{if .L.Ideas}}{{.L.Ideas}} ready-to-post posts every week, in your voice{{else}}Ready-to-post posts{{end}}</li>
       <li {{if not .L.NicheTrends}}class="no"{{end}}>What's working in your niche</li>
       <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
+      <li {{if not .L.AlgoUpdates}}class="no"{{end}}>How X's algorithm ranks posts, and an email when X changes it</li>
     </ul>
     {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
@@ -134,7 +135,7 @@ const pricingBlock = `
 </div>
 <div class="plan agency" id="agency">
   <div><span class="tag">For agencies and brand teams</span><h3>Agency</h3><div class="price">Pay as you go</div><p class="sub small">No subscription. Buy credits, use them for any client. Credits last 12 months.</p></div>
-  <ul class="ticks"><li>Weekly report + 14 ready posts for a client account: <b>{{.Rates.Weekly}} credits</b> a week</li><li>Launch report, every quote of your launch post measured: <b>{{.Rates.Launch}} credits</b> (up to {{.Rates.LaunchQuotes}} quotes)</li><li>Campaign report: <b>{{.Rates.Campaign}} credit</b> per creator post</li><li>Up to {{.Rates.Accounts}} client accounts, your logo and colours on every report</li></ul>
+  <ul class="ticks"><li>Weekly report + 14 ready posts for a client account: <b>{{.Rates.Weekly}} credits</b> a week</li><li>Launch report, every quote of your launch post measured: <b>{{.Rates.Launch}} credits</b> (up to {{.Rates.LaunchQuotes}} quotes)</li><li>Campaign report: <b>{{.Rates.Campaign}} credit</b> per creator post</li><li>Up to {{.Rates.Accounts}} client accounts, your logo and colours on every report</li><li>X algorithm rules and updates, with an email when X changes it</li></ul>
   <div>{{if $.User}}{{if not $.User.OwnerID}}{{if eq $.User.Plan "agency"}}<a class="btn" href="/app">Agency mode is on</a>{{else}}<form method="post" action="/app/agency/start"><button class="btn">Switch on agency mode</button></form>{{end}}{{end}}
     {{else}}<a class="btn" href="/auth/x/login?agency=1">Start as an agency</a>{{end}}</div>
 </div>
@@ -347,6 +348,7 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
   <div><h2>Questions</h2><p class="sub">Something else? <a href="mailto:{{.Support}}">Email us</a>.</p></div>
   <div>
     <details><summary>Can it post or do anything on my account?</summary><p>No. We only ask for read access to your posts and profile. We can't post, like, follow or send messages.</p></details>
+    <details><summary>Do you track X algorithm changes?</summary><p>Yes. X publishes its ranking code, and we check it twice a day. Creator and Agency reports show how X ranks posts and the latest change, and you get an email when X updates it. The ready posts are written to suit those rules.</p></details>
     <details><summary>Why don't you auto-post the ready posts for me?</summary><p>Because it's risky for your account. X's rules ban automated replies and mass posting, and accounts can be limited for them. You post each one yourself in two taps, so you can change anything and stay around to reply, which helps a post reach more people.</p></details>
     <details><summary>Which platforms does it work with?</summary><p>X today, with more platforms on the way.</p></details>
     <details><summary>How is this different from asking an AI chatbot?</summary><p>A chatbot gives a one-off answer from public numbers. {{.Product}} uses your private numbers like profile clicks, tracks you week over week, and checks every number before it reaches you.</p></details>

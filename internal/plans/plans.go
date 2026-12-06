@@ -47,6 +47,9 @@ type Limits struct {
 	WhiteLabel    bool // own name, logo and colour on client-facing reports
 	// PayPerUse: no subscription; weekly reports are paid with credits.
 	PayPerUse bool
+	// AlgoUpdates: X algorithm guide + updates in reports and the app, and an
+	// email when X changes it. Costs nothing per user (one shared check).
+	AlgoUpdates bool
 }
 
 // What each pay-per-use action costs in credits. Worst-case X + AI cost per
@@ -76,12 +79,12 @@ var All = map[string]Limits{
 	"starter": {Name: "Starter", WeeklyReports: true, OriginalCap: 30, ReplyCap: 30, MaxPostReads: 70,
 		Ideas: 0, HistoryMonths: 3, WeekOverWeek: true},
 	"creator": {Name: "Creator", WeeklyReports: true, OriginalCap: 50, ReplyCap: 150, MaxPostReads: 210,
-		NicheTrends: true, Ideas: 14, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true},
+		NicheTrends: true, Ideas: 14, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, AlgoUpdates: true},
 	// Agency: pay as you go. No subscription; every weekly report (per
 	// account), launch report and campaign post is paid with credits.
 	"agency": {Name: "Agency", WeeklyReports: true, OriginalCap: 40, ReplyCap: 100, MaxPostReads: 150,
 		NicheTrends: true, Ideas: 14, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 25,
-		WhiteLabel: true, PayPerUse: true},
+		WhiteLabel: true, PayPerUse: true, AlgoUpdates: true},
 }
 
 // CompetitorPostCap is how many of each competitor's posts one report reads.

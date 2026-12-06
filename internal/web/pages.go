@@ -1,6 +1,7 @@
 package web
 
 import (
+	"amplifly/internal/algo"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -82,6 +83,10 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <div class="card" style="margin:16px 0"><h3>Your reports</h3>
 {{range .Reports}}<p><a href="/r/{{.ID}}"><b>{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</b></a>{{if .Partial}} <span class="sub">(first report)</span>{{end}}<br><span class="sub">{{.Headline}}</span></p>
 {{else}}{{if .User.FreeReportNote}}<p class="sub">{{.User.FreeReportNote}}</p>{{else}}<p class="sub">Your first report is being made. Refresh in a minute.</p>{{end}}{{end}}</div>
+
+<div class="card" style="margin:16px 0{{if and .AlgoFull .AlgoNew}};border-color:#5B4BD6{{end}}"><h3>X algorithm{{if and .AlgoFull .AlgoNew}} <span class="sub" style="font-weight:600;color:#5B4BD6">updated {{.AlgoLatest.Date}}</span>{{end}}</h3>
+{{if .AlgoFull}}{{with .AlgoLatest}}<p class="sub">{{index .Points 0}}</p>{{end}}<p><a class="btn ghost small" href="/app/algorithm">How X ranks posts, and every update</a></p>
+{{else}}<p class="sub">See how X decides who sees your posts. Creator and Agency get every rule, each update, and an email when X changes it.</p><p><a class="btn ghost small" href="/app/algorithm">How X ranks posts</a></p>{{end}}</div>
 
 {{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Launch and campaign reports</h3>
 <p class="sub">Launched something? Paste your launch post and see the views and engagement every quote brought. Paid creators to post? Paste their links and see who to book again. Paid with credits.</p>
@@ -199,7 +204,14 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		CompetitorSlots       int
 		PayPerUse             bool
 		Credits, WeeklyCost   int
+		AlgoFull              bool
+		AlgoLatest            *algo.Update
+		AlgoNew               bool
 	}{pageData: d, Reports: reps, SendHour: s.Cfg.SendHour, PlanName: plans.Get(plan).Name, Paid: plan != "free"}
+	view.AlgoFull = plans.Get(plan).AlgoUpdates
+	if l, ok := store.AlgoFor(s.Store).Latest(); ok {
+		view.AlgoLatest, view.AlgoNew = &l, l.IsNew(now)
+	}
 	view.CompetitorSlots = plans.Get(plan).Competitors
 	view.PayPerUse, view.WeeklyCost = plans.Get(plan).PayPerUse && u.OwnerID == "", plans.CreditsWeeklyReport
 	if cr, ok := s.Store.(store.Credits); ok {

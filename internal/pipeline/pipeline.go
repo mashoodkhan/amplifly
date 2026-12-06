@@ -3,6 +3,7 @@
 package pipeline
 
 import (
+	"amplifly/internal/algo"
 	"context"
 	"errors"
 	"fmt"
@@ -174,6 +175,9 @@ func (r *Runner) Run(ctx context.Context, userID string, w model.Window) (*repor
 		WindowKey: w.Key, WindowLabel: window.Label(w), Partial: w.Partial, FreeTier: freeTier, Timezone: loc.String(),
 		GeneratedAt: time.Now().In(loc), Stats: st, Tone: tr, Insights: in,
 		XPostReads: int64(postReads), XCostUSD: xCost, Competitors: comps,
+	}
+	if lim.AlgoUpdates {
+		rep.Algo = algo.BriefFor(store.AlgoFor(r.Store), time.Now(), 5)
 	}
 	if err := r.Store.SaveReport(rep); err != nil {
 		return nil, err

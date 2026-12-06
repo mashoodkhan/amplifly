@@ -2,6 +2,7 @@
 package sample
 
 import (
+	"amplifly/internal/algo"
 	"context"
 	"fmt"
 	"math/rand"
@@ -219,6 +220,7 @@ func Report(now time.Time, loc *time.Location) (*report.Report, error) {
 		WindowKey: w.Key, WindowLabel: window.Label(w), Timezone: loc.String(),
 		GeneratedAt: now, Stats: st, Tone: tr, Insights: in, Sample: true,
 		Competitors: sampleCompetitors(w, loc),
+		Algo:        algo.BriefFor(algo.Seed(), now, 5),
 	}, nil
 }
 
