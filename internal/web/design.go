@@ -347,10 +347,11 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
   <div><h2>Questions</h2><p class="sub">Something else? <a href="mailto:{{.Support}}">Email us</a>.</p></div>
   <div>
     <details><summary>Can it post or do anything on my account?</summary><p>No. We only ask for read access to your posts and profile. We can't post, like, follow or send messages.</p></details>
+    <details><summary>Why don't you auto-post the ready posts for me?</summary><p>Because it's risky for your account. X's rules ban automated replies and mass posting, and accounts can be limited for them. You post each one yourself in two taps, so you can change anything and stay around to reply, which helps a post reach more people.</p></details>
     <details><summary>Which platforms does it work with?</summary><p>X today, with more platforms on the way.</p></details>
     <details><summary>How is this different from asking an AI chatbot?</summary><p>A chatbot gives a one-off answer from public numbers. {{.Product}} uses your private numbers like profile clicks, tracks you week over week, and checks every number before it reaches you.</p></details>
     <details><summary>When does the report arrive?</summary><p>Fridays at 9 AM your time. It covers Thursday to Wednesday, so your newest posts have had time to settle.</p></details>
-    <details><summary>I manage several accounts. Is there a plan for that?</summary><p>Yes. Agency covers up to 5 accounts on one bill. You send each client an invite link, they approve read-only access, and their report lands in your inbox every Friday.</p></details>
+    <details><summary>I manage several accounts. Is there a plan for that?</summary><p>Yes. Agency is pay as you go: buy credits and spend them on client reports, launch reports and campaign reports. You send each client an invite link, they approve read-only access, and their report lands in your inbox every Friday.</p></details>
     <details><summary>Can I delete my data?</summary><p>Yes, any time from your account page. It deletes your reports and data and disconnects your account.</p></details>
   </div>
 </section></div>

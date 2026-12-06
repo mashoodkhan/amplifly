@@ -322,6 +322,7 @@
   <div class="tile">
     <h2>Your posts for the week</h2>
     <p class="q">{{len .Plan}} posts, 2 a day at your best times, built on what worked for you and aimed at nearby topics. Edit anything in [brackets] before posting.</p>
+    <p class="q"><b>Post these yourself, not with an auto-poster.</b> X's rules ban automated replies and mass posting, and accounts can be limited for them. Posting by hand also lets you reply to people in the first hour, which helps a post reach more people.</p>
     {{range $di, $d := .Days}}
     <details class="dayp"{{if eq $di 0}} open{{end}}><summary><span>{{upper $d.Day}}</span><small>{{len $d.Posts}} posts</small></summary>
     {{range $p := $d.Posts}}
