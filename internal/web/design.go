@@ -325,7 +325,7 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
     <div class="rowi"><h3>What format and time work for you</h3><p>Images or text, threads or single posts, mornings or nights, based on your own results.</p><span class="proof">Images: 32.9k avg</span></div>
     <div class="rowi"><h3>Which replies bring people back</h3><p>See which accounts your replies actually pull profile clicks from, and which waste your time.</p><span class="proof">157 profile clicks</span></div>
     <div class="rowi"><h3>A tone check</h3><p>Flags generic, copy-paste or AI-sounding replies before they cost you followers.</p><span class="proof">26 generic replies</span></div>
-    <div class="rowi"><h3>What to post next week</h3><p>Clear do and stop lists, plus post ideas written for your account.</p><span class="proof">5 ideas</span></div>
+    <div class="rowi"><h3>What to post next week</h3><p>Clear do and stop lists, plus ready-to-post posts in your voice, 2 a day at your best times.</p><span class="proof">14 posts</span></div>
   </div>
 </section></div>
 
