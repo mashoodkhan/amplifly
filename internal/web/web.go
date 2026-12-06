@@ -527,7 +527,7 @@ func (s *Server) toggleShare(w http.ResponseWriter, r *http.Request, u model.Use
 
 // ---------- admin (testing before billing exists) ----------
 
-// POST /admin/run?user=<x user id>&window=weekly|signup|midweek
+// POST /admin/run?user=<x user id>&window=weekly|signup|midweek|test
 func (s *Server) adminRun(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("user")
 	u, ok, err := s.Store.GetUser(id)
@@ -546,6 +546,11 @@ func (s *Server) adminRun(w http.ResponseWriter, r *http.Request) {
 		win = window.Signup(time.Now(), loc)
 	case "midweek":
 		win, run = window.Midweek(time.Now(), loc), s.Runner.RunMidweek
+	case "test":
+		// A one-off report on the last 7 full days, for testing a plan's
+		// report. Its own key, so it never blocks Friday's real report.
+		win = window.Signup(time.Now(), loc)
+		win.Key = "test-" + time.Now().UTC().Format("20060102-150405")
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
