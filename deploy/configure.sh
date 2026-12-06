@@ -89,7 +89,7 @@ section_dodo() {
   [ -n "$(get_env DODO_API_KEY)" ] || { echo "    no key, skipping product setup"; return; }
 
   restart_app
-  echo "  Creating or finding the 8 plans, 3 credit packs and the webhook in Dodo..."
+  echo "  Creating or finding the plans, credit packs and the webhook in Dodo..."
   local out
   if ! out=$(docker compose exec -T app /server dodo-setup); then
     echo "  Dodo setup failed (see above). Fix it and run this script again."; return 1
@@ -99,7 +99,7 @@ section_dodo() {
       DODO_PRODUCT_*_MONTHLY|DODO_PRODUCT_*_YEARLY|DODO_PRODUCT_CREDITS*|DODO_WEBHOOK_SECRET) set_env "$key" "$val" ;;
     esac
   done <<< "$out"
-  echo "    saved 11 product IDs (8 plans, 3 credit packs) and the webhook secret"
+  echo "    saved the product IDs and the webhook secret"
 }
 
 echo "Amplifly setup. Enter keeps what's there."
