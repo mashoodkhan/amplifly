@@ -35,7 +35,7 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['ph
     const t = page.getByText(tab, { exact: true }).first();
     ok(await t.count() > 0, `sample report has the ${tab} tab`);
   }
-  await page.getByText('Next week', { exact: true }).first().click();
+  await page.locator('label', { hasText: 'Next week' }).first().click();
   ok(await page.locator('.pp').count() > 0, 'sample report shows ready-post cards');
   ok(await page.getByText('How X picks what people see').count() > 0, 'sample report shows the algorithm steps');
 
