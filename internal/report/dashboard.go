@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"sort"
 	"strings"
+	"time"
 
 	"amplifly/internal/insights"
 	"amplifly/internal/stats"
@@ -122,12 +123,15 @@ func buildDash(r *Report) dash {
 	}
 	blocks = blocks[:2]
 	sort.Ints(blocks) // morning slot first
-	days := []string{}
-	for _, row := range s.Heat {
-		days = append(days, row.Day)
+	// The plan covers the 7 days from the day the report arrives, so a
+	// Friday report starts on Friday, not on the window's first day.
+	start := r.GeneratedAt
+	if start.IsZero() {
+		start = time.Now()
 	}
-	if len(days) < 7 {
-		days = []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+	days := make([]string, 7)
+	for i := range days {
+		days[i] = start.AddDate(0, 0, i).Weekday().String()[:3]
 	}
 
 	byID := map[string]stats.PostLite{}
