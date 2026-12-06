@@ -28,6 +28,7 @@ type Config struct {
 	GrokModel      string
 	GrokBaseURL    string
 	GrokNicheScan  bool // enable Grok X Search niche scan (costs per post fetched)
+	AIForFree      bool // use AI on free first reports too (off: free reports cost no AI)
 	GrokMaxRetries int
 
 	ResendAPIKey string
@@ -105,6 +106,7 @@ func Load() Config {
 		GrokModel:            env("LLM_MODEL", os.Getenv("GROK_MODEL")),
 		GrokBaseURL:          env("LLM_BASE_URL", "https://api.x.ai/v1"),
 		GrokNicheScan:        env("GROK_NICHE_SCAN", "false") == "true",
+		AIForFree:            env("AI_FOR_FREE", "false") == "true",
 		GrokMaxRetries:       envInt("GROK_MAX_RETRIES", 2),
 		ResendAPIKey:         os.Getenv("RESEND_API_KEY"),
 		EmailFrom:            env("EMAIL_FROM", "reports@example.com"),

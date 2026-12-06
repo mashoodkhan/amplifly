@@ -28,6 +28,7 @@ type Report struct {
 	WindowKey   string             `json:"window_key"`
 	WindowLabel string             `json:"window_label"`
 	Partial     bool               `json:"partial"`
+	FreeTier    bool               `json:"free_tier,omitempty"` // made on the Free plan (no AI)
 	Timezone    string             `json:"timezone"`
 	GeneratedAt time.Time          `json:"generated_at"`
 	Stats       stats.Stats        `json:"stats"`

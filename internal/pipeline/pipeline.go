@@ -148,8 +148,13 @@ func (r *Runner) Run(ctx context.Context, userID string, w model.Window) (*repor
 	tr := tone.Analyze(fetched.Posts)
 
 	facts := insights.Facts{Window: window.Label(w), Niche: u.Niche, Stats: st, Tone: tr}
-	in, err := r.Writer.Write(ctx, facts)
-	if err != nil {
+	freeTier := plan == "free"
+	var in insights.Insights
+	if freeTier && !r.Cfg.AIForFree {
+		// Free reports spend nothing on AI: the numbers are the same, the
+		// written parts come from rules. AI topics and plans are a paid perk.
+		in = insights.Rules(facts)
+	} else if in, err = r.Writer.Write(ctx, facts); err != nil {
 		return nil, fmt.Errorf("insights: %w", err)
 	}
 	if len(in.Ideas) > lim.Ideas {
@@ -166,7 +171,7 @@ func (r *Runner) Run(ctx context.Context, userID string, w model.Window) (*repor
 
 	rep := &report.Report{
 		ID: crypto.RandomToken(12), UserID: u.ID, Username: acct.Username, Name: acct.Name, AvatarURL: acct.AvatarURL,
-		WindowKey: w.Key, WindowLabel: window.Label(w), Partial: w.Partial, Timezone: loc.String(),
+		WindowKey: w.Key, WindowLabel: window.Label(w), Partial: w.Partial, FreeTier: freeTier, Timezone: loc.String(),
 		GeneratedAt: time.Now().In(loc), Stats: st, Tone: tr, Insights: in,
 		XPostReads: int64(postReads), XCostUSD: xCost, Competitors: comps,
 	}

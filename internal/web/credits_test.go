@@ -11,6 +11,7 @@ import (
 
 	"amplifly/internal/campaign"
 	"amplifly/internal/credits"
+	"amplifly/internal/model"
 	"amplifly/internal/store"
 )
 
@@ -196,5 +197,25 @@ func TestQueuedFirstReportNote(t *testing.T) {
 	}
 	if _, body := getPage(t, app.URL+"/app", testSession(s, "42")); !strings.Contains(body, "short queue") {
 		t.Fatal("dashboard doesn't say the first report is queued")
+	}
+}
+
+func TestFreeReportOncePerXAccount(t *testing.T) {
+	s, _, _, done := setup(t)
+	defer done()
+	acct := model.Account{ID: "777", Username: "again", CreatedAt: time.Now().AddDate(-2, 0, 0)}
+	if note := s.freeReportBlocked(acct); note != "" {
+		t.Fatalf("first time blocked: %s", note)
+	}
+	if err := s.Store.(store.FreeUsage).MarkFreeUsed(s.freeFingerprint(acct.ID)); err != nil {
+		t.Fatal(err)
+	}
+	// Deleting the account doesn't reset it.
+	s.Store.DeleteUser("777")
+	if note := s.freeReportBlocked(acct); !strings.Contains(note, "already had its free report") {
+		t.Fatalf("second free report allowed: %q", note)
+	}
+	if s.freeFingerprint("777") == "777" || len(s.freeFingerprint("777")) != 40 {
+		t.Fatal("fingerprint should be one-way")
 	}
 }

@@ -124,6 +124,9 @@
   td.n,th.n{text-align:right}
   ul.trends{margin:0;padding-left:16px;font-size:13.5px}ul.trends li{margin-bottom:5px}
   .pdfnav{display:none}
+  .upsell{background:linear-gradient(180deg,#F4F2FF,#fff)!important;border-color:#DCD5FF!important}
+  .cta{display:inline-block;background:#0F1419;color:#fff;font-weight:700;font-size:13.5px;text-decoration:none;border-radius:9px;padding:8px 14px}
+  @media print{.upsell{display:none}}
   footer{color:var(--faint);font-size:11.5px;text-align:center;margin-top:18px;line-height:1.6}
 
   @media (max-width:420px){.dd,.two{grid-template-columns:1fr}}
@@ -298,6 +301,14 @@
 
 <!-- ============ NEXT WEEK ============ -->
 <div class="panel p3" id="next">
+  {{if .R.FreeTier}}
+  <div class="tile upsell">
+    <h2>See what to post next</h2>
+    <p class="q">Paid plans add an AI read of your posts on top of these numbers:</p>
+    <ul class="trends"><li>Your topics, ranked by views</li><li>A 5-post plan for next week, with hooks in nearby niches</li><li>Why each post worked or flopped, in plain words</li><li>A fresh report every week</li></ul>
+    <p style="margin:10px 0 0"><a class="cta" href="{{.BaseURL}}/app?upgrade=creator">See plans</a></p>
+  </div>
+  {{end}}
   <h2 class="ph">Next week</h2>
   {{if .Plan}}
   <div class="tile">

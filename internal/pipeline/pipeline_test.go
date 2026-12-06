@@ -202,6 +202,20 @@ func TestRunEndToEnd(t *testing.T) {
 	if _, err := r.Run(context.Background(), selfID, w); err == nil {
 		t.Error("second run for the same window should be refused")
 	}
+
+	// Free plan: same numbers, but no AI calls at all.
+	u, _, _ := st.GetUser(selfID)
+	u.Plan = "free"
+	st.UpsertUser(u)
+	before := gCalls
+	w2 := window.Weekly(time.Date(2026, 12, 4, 9, 0, 0, 0, loc), loc)
+	free, err := r.Run(context.Background(), selfID, w2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gCalls != before || free.Insights.Source != "rules" || !free.FreeTier {
+		t.Errorf("free report used AI: calls %d -> %d, source %s, free %v", before, gCalls, free.Insights.Source, free.FreeTier)
+	}
 }
 
 func TestCompetitors(t *testing.T) {

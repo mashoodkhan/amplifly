@@ -128,7 +128,7 @@ var privacyTmpl = template.Must(template.New("privacy").Parse(layoutTop + `<sect
 <li><b>Resend:</b> sends report and sign-in emails.</li>
 <li><b>Our hosting provider:</b> stores the app's data.</li></ul>
 <h2>Sharing</h2><p>Reports are private by default. If you turn on sharing for a report, anyone with its link can view it until you turn sharing off.</p>
-<h2>How long we keep it</h2><p>Until you delete your account. Deleting your account removes your reports and data from our app immediately and disconnects X. Copies in backups are removed within 30 days. We may keep billing records where the law requires it.</p>
+<h2>How long we keep it</h2><p>Until you delete your account. Deleting your account removes your reports and data from our app immediately and disconnects X. Copies in backups are removed within 30 days. We may keep billing records where the law requires it. We also keep a one-way fingerprint of your X account ID (it can't be turned back into the ID) so a deleted account can't claim the free report again.</p>
 <h2>Your rights</h2><p>You can access, correct or delete your data at any time, from your account page or by emailing us. You can also revoke our access in your X settings under Connected apps.</p>
 <h2>Security</h2><p>Tokens are encrypted at rest, connections use HTTPS, and access to production data is limited.</p>
 <h2>Age</h2><p>The service isn't meant for anyone under 18.</p>

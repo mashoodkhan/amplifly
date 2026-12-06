@@ -3,7 +3,10 @@ package web
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -306,6 +309,11 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, next, http.StatusSeeOther)
 			return
 		}
+		if fu, ok := s.Store.(store.FreeUsage); ok && acct.ID != "" {
+			if err := fu.MarkFreeUsed(s.freeFingerprint(acct.ID)); err != nil {
+				s.Log.Error("mark free report used", "err", err)
+			}
+		}
 		go func(id, tz string) {
 			loc, _ := time.LoadLocation(tz)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -342,7 +350,18 @@ const QueuedNote = "A lot of people joined at once, so your first report is in a
 
 // freeReportBlocked returns a reason when a free report should not be made.
 // Each one costs up to ~$0.37, so new/throwaway accounts and signup floods are capped.
+// freeFingerprint is a one-way id for an X account, used only to remember
+// that it already had its free report (it survives account deletion).
+func (s *Server) freeFingerprint(xUserID string) string {
+	m := hmac.New(sha256.New, []byte(s.Cfg.SessionSecret))
+	m.Write([]byte("free-report:" + xUserID))
+	return hex.EncodeToString(m.Sum(nil))[:40]
+}
+
 func (s *Server) freeReportBlocked(acct model.Account) string {
+	if fu, ok := s.Store.(store.FreeUsage); ok && acct.ID != "" && fu.FreeUsed(s.freeFingerprint(acct.ID)) {
+		return "This X account has already had its free report. Pick a plan to get a new report."
+	}
 	if s.Cfg.MinAccountAgeDays > 0 && !acct.CreatedAt.IsZero() &&
 		time.Since(acct.CreatedAt) < time.Duration(s.Cfg.MinAccountAgeDays)*24*time.Hour {
 		return fmt.Sprintf("Free reports need an X account at least %d days old. Pick a plan to get your report now.", s.Cfg.MinAccountAgeDays)

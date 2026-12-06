@@ -103,3 +103,33 @@ func RefundCampaign(s Store, c *campaign.Campaign, now time.Time) error {
 	c.CreditsUsed = nil
 	return nil
 }
+
+// FreeUsage remembers which X accounts already had their free report, as
+// one-way fingerprints, so deleting and re-creating an account doesn't give
+// another one. FileStore implements it.
+type FreeUsage interface {
+	FreeUsed(fingerprint string) bool
+	MarkFreeUsed(fingerprint string) error
+}
+
+func (s *FileStore) FreeUsed(fp string) bool {
+	p, err := s.path("free_used", fp)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(p)
+	return err == nil
+}
+
+func (s *FileStore) MarkFreeUsed(fp string) error {
+	p, err := s.path("free_used", fp)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writeJSON(p, map[string]string{"at": time.Now().UTC().Format(time.RFC3339)})
+}
