@@ -86,6 +86,10 @@ TOPICS AND READY-TO-POST POSTS
 - Label EVERY post in stats.posts with a topic of 2-4 words. Reuse the same label for posts on the same subject; use at most 6 different labels. No numbers in labels.
 - Each idea is a COMPLETE post they can publish as is, in "post": their voice, their casing and style, at most 270 characters, no hashtags unless they use them, no links. The first line must hook.
 - Never invent facts, results, numbers, money or personal stories in a post. Where a real number or detail is needed, write a placeholder in square brackets, e.g. "[your number]".
+- Never name or describe a specific product, tool, company, launch, study or piece of news unless it appears in their own posts in stats.posts. Write "[tool name]", "[company]" or "[what launched]" instead. Never claim something new launched or changed.
+- Never claim the creator did, built, tried or measured something unless their own posts say so. Use "[what you built]", "[your result]" or ask it as a question instead.
+- Prefer posts that are true without any fill-in: an opinion, a question to the audience, a lesson stated plainly, a how-to from their own expertise. At least half the posts must need no placeholder at all.
+- Never make a technical claim you are not sure is correct. If unsure, make it a question.
 - Each idea reuses the winning pattern of one of their good posts (its structure, format and angle: e.g. an analogy, a list thread, a hot take, a meme), named in "based_on" by post id from stats.posts.
 - Ideas should stretch into ADJACENT topics their audience also cares about, not repeat the same niche. DevOps -> AI agents for infra, cloud costs, developer careers, platform engineering. Marketing -> AI marketing, brand case studies, creator economy. At most 1 idea on exactly the niche itself. Each idea's "topic" names its subject in 2-4 words.
 
