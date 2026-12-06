@@ -64,6 +64,10 @@ type pendingLogin struct {
 
 const sessionCookie = "xr_session"
 
+// maxPendingLogins caps sign-ins in progress, so hammering the login link
+// can't fill the server's memory.
+const maxPendingLogins = 5000
+
 func (s *Server) Routes() http.Handler {
 	s.pending = map[string]pendingLogin{}
 	mux := http.NewServeMux()
@@ -121,9 +125,21 @@ func securityHeaders(h http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.ServeHTTP(w, r)
 	})
 }
+
+// contentSecurityPolicy: only our own scripts, styles, fonts and forms. Images
+// may also be X avatars and uploaded logos (data: URLs). Forms may lead to
+// Dodo's checkout and billing portal. Inline script/style stay allowed because
+// the report pages are single self-contained files; html/template escapes all
+// user data, and this blocks loading anything from other sites.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: https://pbs.twimg.com https://abs.twimg.com; font-src 'self' data:; connect-src 'self'; " +
+	"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; " +
+	"form-action 'self' https://*.dodopayments.com https://x.com https://twitter.com"
 
 // ---------- sessions ----------
 
@@ -131,7 +147,7 @@ type ctxKey struct{}
 
 func (s *Server) setSession(w http.ResponseWriter, userID string) {
 	exp := time.Now().Add(30 * 24 * time.Hour)
-	val := crypto.Sign(s.Cfg.SessionSecret, fmt.Sprintf("%s|%d", userID, exp.Unix()))
+	val := crypto.Sign(s.Cfg.SessionSecret, fmt.Sprintf("%s|%d|%d", userID, exp.Unix(), time.Now().UnixNano()))
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: val, Path: "/", Expires: exp,
 		HttpOnly: true, Secure: strings.HasPrefix(s.Cfg.BaseURL, "https://"), SameSite: http.SameSiteLaxMode})
 }
@@ -145,17 +161,26 @@ func (s *Server) currentUser(r *http.Request) (model.User, bool) {
 	if !ok {
 		return model.User{}, false
 	}
-	parts := strings.SplitN(v, "|", 2)
-	if len(parts) != 2 {
+	parts := strings.Split(v, "|")
+	if len(parts) != 2 && len(parts) != 3 {
 		return model.User{}, false
 	}
-	var exp int64
+	var exp, issued int64
 	fmt.Sscan(parts[1], &exp)
+	if len(parts) == 3 {
+		fmt.Sscan(parts[2], &issued)
+	}
 	if time.Now().Unix() > exp {
 		return model.User{}, false
 	}
 	u, ok, err := s.Store.GetUser(parts[0])
-	return u, ok && err == nil
+	if !ok || err != nil {
+		return model.User{}, false
+	}
+	if !u.SessionsAfter.IsZero() && issued < u.SessionsAfter.UnixNano() {
+		return model.User{}, false // logged out after this cookie was issued
+	}
+	return u, true
 }
 
 func (s *Server) requireUser(next func(http.ResponseWriter, *http.Request, model.User)) http.HandlerFunc {
@@ -188,6 +213,10 @@ func (s *Server) sameOrigin(next http.HandlerFunc) http.HandlerFunc {
 
 func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" {
+			http.NotFound(w, r) // came through the public proxy: admin is server-only
+			return
+		}
 		tok := r.Header.Get("X-Admin-Token")
 		if s.Cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(s.Cfg.AdminToken)) != 1 {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -243,6 +272,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		if now.After(v.expires) {
 			delete(s.pending, k)
 		}
+	}
+	if len(s.pending) >= maxPendingLogins {
+		s.pendingMu.Unlock()
+		s.message(w, r, http.StatusServiceUnavailable, "Busy", "Too many sign-ins at once. Please try again in a few minutes.")
+		return
 	}
 	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: loginPlan(r), owner: owner, email: s.emailIntent(r), expires: now.Add(10 * time.Minute)}
 	s.pendingMu.Unlock()
@@ -389,6 +423,12 @@ func (s *Server) freeReportBlocked(acct model.Account) string {
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if u, ok := s.currentUser(r); ok {
+		u.SessionsAfter = time.Now() // every earlier sign-in cookie stops working
+		if err := s.Store.UpsertUser(u); err != nil {
+			s.Log.Error("log out", "err", err)
+		}
+	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

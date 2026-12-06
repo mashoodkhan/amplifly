@@ -106,6 +106,9 @@ type User struct {
 	AccessTokenEnc  string    `json:"access_token_enc,omitempty"`
 	RefreshTokenEnc string    `json:"refresh_token_enc,omitempty"`
 	TokenExpiry     time.Time `json:"token_expiry"`
+	// SessionsAfter: sign-in cookies issued before this time are refused
+	// (set on log out, so a copied cookie stops working).
+	SessionsAfter time.Time `json:"sessions_after,omitempty"`
 }
 
 // Brand replaces Amplifly's name, logo and accent colour on reports an agency

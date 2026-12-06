@@ -97,9 +97,11 @@ func (c *checker) save(handle string, r checkResult) {
 }
 
 func clientIP(r *http.Request) string {
-	// Behind Coolify's proxy the visitor is the first X-Forwarded-For entry.
+	// Behind Caddy the visitor is the last X-Forwarded-For entry: the one our
+	// proxy added. Earlier entries come from the client and can be faked.
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
+		parts := strings.Split(xff, ",")
+		return strings.TrimSpace(parts[len(parts)-1])
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
