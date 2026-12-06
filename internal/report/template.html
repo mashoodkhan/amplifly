@@ -123,6 +123,7 @@
   td{padding:6px 0;border-bottom:1px solid var(--line)}
   td.n,th.n{text-align:right}
   ul.trends{margin:0;padding-left:16px;font-size:13.5px}ul.trends li{margin-bottom:5px}
+  .ah{font-size:13px;margin:12px 0 6px}ol.ahow{margin:0 0 4px;padding-left:18px;font-size:13px}ol.ahow li{margin-bottom:5px}
   .aupd{border-radius:10px;background:var(--paper);padding:10px 12px;margin-bottom:8px;font-size:13px}
   .aupd.new{background:#F1EEFF;color:#2E2483}.aupd p{margin:4px 0 0}
   .apt{border-top:1px solid var(--line)}.apt summary{cursor:pointer;padding:9px 0;font-weight:700;font-size:13.5px;list-style:none}
@@ -369,6 +370,8 @@
   <div class="tile algo">
     <h2>How X ranks posts now</h2>
     {{with .Latest}}<div class="aupd{{if $.R.Algo.LatestNew}} new{{end}}"><b>{{if $.R.Algo.LatestNew}}New update{{else}}Latest update{{end}}, {{.Date}}</b>{{range .Points}}<p>{{.}}</p>{{end}}</div>{{end}}
+    {{with .How}}<h3 class="ah">How X picks what people see</h3><ol class="ahow">{{range .}}<li>{{.}}</li>{{end}}</ol>
+    <h3 class="ah">What that means for you</h3>{{end}}
     {{range .Points}}
     <details class="apt"><summary>{{.Title}}</summary><p>{{.Body}}</p><p class="ado">{{.Do}}</p></details>
     {{end}}

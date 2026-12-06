@@ -68,14 +68,15 @@ func (s State) Latest() (Update, bool) {
 
 // Brief is the slice of this that goes into a report.
 type Brief struct {
-	Latest    *Update `json:"latest,omitempty"`
-	LatestNew bool    `json:"latest_new,omitempty"`
-	Points    []Point `json:"points"`
+	How       []string `json:"how,omitempty"`
+	Latest    *Update  `json:"latest,omitempty"`
+	LatestNew bool     `json:"latest_new,omitempty"`
+	Points    []Point  `json:"points"`
 }
 
 // BriefFor builds the report section: the newest update and the top points.
 func BriefFor(s State, now time.Time, n int) *Brief {
-	b := &Brief{Points: Guide}
+	b := &Brief{Points: Guide, How: HowItWorks}
 	if n > 0 && n < len(Guide) {
 		b.Points = Guide[:n]
 	}
@@ -111,6 +112,19 @@ func Seed() State {
 			"X published its ranking weights, the filters that can hide posts, and a new source of recommendations (SimClusters).",
 			"It launched Under the Hood, where you can see labels that limit your reach."),
 	}}
+}
+
+// HowItWorks is how a post reaches someone's For You feed, step by step,
+// from the README and code of X's public algorithm.
+var HowItWorks = []string{
+	"X collects candidate posts from two places: accounts you follow, and accounts you don't follow that post things similar to what you engage with.",
+	"Filters remove posts older than 48 hours, posts you've already seen, duplicates, muted words, accounts you block or mute, and replies or reposts from accounts you don't follow.",
+	"X's ranking model (Phoenix) predicts, for each viewer, the chance they'll like, reply, repost, quote, share, click, keep reading or follow the author.",
+	"It also predicts the bad outcomes: 'not interested', mute, block, report, or scrolling straight past.",
+	"Each predicted chance is multiplied by a weight and added up. Good actions add to the score, bad ones subtract.",
+	"Then the score is adjusted: posts from accounts the viewer doesn't follow are discounted, repeat posts from the same author are scaled down, and small authors get a lift.",
+	"A safety check can still drop a post or hide it behind a warning, and is stricter when the post is shown to non-followers.",
+	"The highest scores fill the feed. It's personal: the same post scores differently for every viewer.",
 }
 
 // Guide is how the For You feed behaves, from X's public code.
