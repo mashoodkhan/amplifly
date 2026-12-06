@@ -191,7 +191,11 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 	}
 	switch r.URL.Query().Get("credits") {
 	case "processing":
-		view.Notice = "Thanks for your payment. Your credits show here within a minute: refresh the page if they're not here yet."
+		if st := r.URL.Query().Get("status"); st == "failed" || st == "cancelled" || st == "requires_payment_method" {
+			view.Notice = "The payment didn't go through, so no credits were added. Please try again with another card, or email us."
+		} else {
+			view.Notice = "Thanks for your payment. Your credits show here within a minute: refresh the page if they're not here yet."
+		}
 	case "error":
 		view.Notice = "We couldn't open checkout. Try again in a minute, or email " + s.Cfg.SupportEmail + "."
 	}

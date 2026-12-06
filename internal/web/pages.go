@@ -76,7 +76,7 @@ func (s *Server) data(r *http.Request) pageData {
 var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 <section style="padding-top:10px">
 {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
-<h2>@{{.User.Username}}</h2>
+<h2 style="overflow-wrap:anywhere">@{{.User.Username}}</h2>
 <p class="sub">Plan: <b>{{.PlanName}}</b>{{if .EndsAt}} · ends {{.EndsAt}}{{end}} · Reports go out Fridays at {{.SendHour}}:00 ({{.User.Timezone}})</p>
 {{if .UpgradeTo}}<div class="notice">You picked <b>{{.UpgradeTo}}</b>. <form method="post" action="/billing/checkout" style="display:inline"><input type="hidden" name="plan" value="{{.UpgradeKey}}"><button class="btn small" name="interval" value="month">Continue to checkout</button></form></div>{{end}}
 
@@ -257,7 +257,12 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 	}
 	switch r.URL.Query().Get("checkout") {
 	case "done":
-		view.Notice = "Thanks! Your payment is being confirmed. Your plan updates within a minute, so refresh shortly."
+		switch r.URL.Query().Get("status") {
+		case "failed", "cancelled", "requires_payment_method":
+			view.Notice = "The payment didn't go through, so your plan hasn't changed. Please try again with another card, or email us."
+		default:
+			view.Notice = "Thanks! Your payment is being confirmed. Your plan updates within a minute, so refresh shortly."
+		}
 	case "error":
 		view.Notice = "Checkout couldn't be started. Please try again, or email us."
 	}
