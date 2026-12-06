@@ -32,10 +32,10 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['ph
 
   await page.goto(BASE + '/sample', { waitUntil: 'networkidle' });
   for (const tab of ['Week', 'What worked', 'Next week']) {
-    const t = page.getByText(tab, { exact: true }).first();
-    ok(await t.count() > 0, `sample report has the ${tab} tab`);
+    ok(await page.locator('label', { hasText: tab }).count() > 0, `sample report has the ${tab} tab`);
   }
-  await page.locator('label', { hasText: 'Next week' }).first().click();
+  const nextTab = page.locator('label', { hasText: 'Next week' }).first();
+  if (await nextTab.isVisible()) await nextTab.click(); // wide screens show every panel, no tabs
   ok(await page.locator('.pp').count() > 0, 'sample report shows ready-post cards');
   ok(await page.getByText('How X picks what people see').count() > 0, 'sample report shows the algorithm steps');
 
