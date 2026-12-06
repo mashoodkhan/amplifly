@@ -236,3 +236,16 @@ func TestPagesRender(t *testing.T) {
 		}
 	}
 }
+
+func TestOldSubscriptionCantDowngradeActiveOne(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	now := time.Now()
+	postWebhook(t, app, "m1", subEvent("subscription.active", "active", "pdt_c_m", now))
+	old := subEvent("subscription.failed", "failed", "pdt_c_m", now.Add(time.Second))
+	old["data"].(map[string]any)["subscription_id"] = "sub_old"
+	postWebhook(t, app, "m2", old)
+	if u, _, _ := s.Store.GetUser("42"); u.Plan != "creator" || u.DodoSubscriptionID != "sub_1" {
+		t.Fatalf("old failed subscription changed the plan: %s %s", u.Plan, u.DodoSubscriptionID)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -47,6 +48,47 @@ func (s *Server) checkout(w http.ResponseWriter, r *http.Request, u model.User) 
 		return
 	}
 	http.Redirect(w, r, link, http.StatusSeeOther)
+}
+
+// POST /billing/change (form: plan=starter|creator)
+// Switches a paying user's subscription to the other plan, same billing
+// interval. The plan itself changes only when Dodo's webhook confirms it.
+func (s *Server) changePlan(w http.ResponseWriter, r *http.Request, u model.User) {
+	if s.Billing == nil || u.DodoSubscriptionID == "" || u.OwnerID != "" {
+		http.Redirect(w, r, "/app", http.StatusSeeOther)
+		return
+	}
+	target := r.FormValue("plan")
+	if _, ok := plans.PriceUSD[target]; !ok || target == plans.Effective(u, time.Now()) {
+		http.Redirect(w, r, "/app", http.StatusSeeOther)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	sub, err := s.Billing.GetSubscription(ctx, u.DodoSubscriptionID)
+	if err != nil {
+		s.Log.Error("read subscription", "user", u.Username, "err", err)
+		http.Redirect(w, r, "/app?change=error", http.StatusSeeOther)
+		return
+	}
+	interval := "month"
+	for key, id := range s.Cfg.DodoProductFor {
+		if id == sub.ProductID && strings.HasSuffix(key, ":year") {
+			interval = "year"
+		}
+	}
+	productID := s.Cfg.DodoProductFor[target+":"+interval]
+	if productID == "" || productID == sub.ProductID {
+		http.Redirect(w, r, "/app", http.StatusSeeOther)
+		return
+	}
+	if err := s.Billing.ChangePlan(ctx, u.DodoSubscriptionID, productID); err != nil {
+		s.Log.Error("change plan", "user", u.Username, "to", target, "err", err)
+		http.Redirect(w, r, "/app?change=error", http.StatusSeeOther)
+		return
+	}
+	s.Log.Info("plan change requested", "user", u.Username, "to", target, "interval", interval)
+	http.Redirect(w, r, "/app?change="+url.QueryEscape(target), http.StatusSeeOther)
 }
 
 // POST /billing/credits  (form: pack=credits10|credits50|credits200)
@@ -166,6 +208,14 @@ func (s *Server) applySubscription(ev billing.Event, sub billing.Subscription) e
 	d, ok := billing.Decide(sub, s.Cfg.DodoProducts, time.Now())
 	if !ok {
 		s.Log.Info("subscription event changes nothing", "user", u.Username, "type", ev.Type, "status", sub.Status, "product", sub.ProductID)
+		return nil
+	}
+	// An event from another subscription (an old failed or cancelled one)
+	// must never take away the plan of the one that is active now. A new
+	// subscription becoming active does take over.
+	if u.DodoSubscriptionID != "" && sub.SubscriptionID != u.DodoSubscriptionID &&
+		plans.Effective(u, time.Now()) != "free" && (d.Plan == "free" || !d.PlanEndsAt.IsZero()) {
+		s.Log.Info("ignoring event from another subscription", "user", u.Username, "type", ev.Type, "sub", sub.SubscriptionID)
 		return nil
 	}
 	u.Plan, u.PlanEndsAt = d.Plan, d.PlanEndsAt

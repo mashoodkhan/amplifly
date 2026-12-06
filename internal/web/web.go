@@ -86,6 +86,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /terms", s.terms)
 	mux.HandleFunc("POST /billing/checkout", s.sameOrigin(s.requireUser(s.checkout)))
 	mux.HandleFunc("POST /billing/credits", s.sameOrigin(s.requireUser(s.buyCredits)))
+	mux.HandleFunc("POST /billing/change", s.sameOrigin(s.requireUser(s.changePlan)))
 	mux.HandleFunc("POST /billing/portal", s.sameOrigin(s.requireUser(s.portal)))
 	mux.HandleFunc("POST /webhooks/dodo", s.dodoWebhook)
 	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))

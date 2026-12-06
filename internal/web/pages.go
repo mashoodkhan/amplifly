@@ -107,7 +107,9 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 {{else if .PayPerUse}}<p class="sub">Agency mode, pay as you go. <b>{{.Credits}} credits</b> left. Each account's weekly report takes {{.WeeklyCost}} credits, a launch report {{.Rates.Launch}}, a campaign post {{.Rates.Campaign}}.</p>
 <p><a class="btn small" href="/#credits">Buy credits</a> <a class="btn ghost small" href="/app/campaigns">Campaign and launch reports</a></p>
 <form method="post" action="/app/agency/stop" onsubmit="return confirm('Switch off agency mode? Client reports stop; your credits stay.')"><button class="btn ghost small">Switch off agency mode</button></form>
-{{else if .Paid}}<p class="sub">You're on {{.PlanName}}.</p>{{if .User.DodoCustomerID}}<form method="post" action="/billing/portal"><button class="btn ghost">Manage billing, change or cancel plan</button></form>{{end}}
+{{else if .Paid}}<p class="sub">You're on {{.PlanName}}.</p>
+{{with .SwitchTo}}{{if $.User.DodoSubscriptionID}}<form method="post" action="/billing/change" style="margin-bottom:10px" onsubmit="return confirm('Switch to {{.Name}}? You pay or get credit for the difference for the rest of this billing period.')"><input type="hidden" name="plan" value="{{.Key}}"><button class="btn{{if .Up}}{{else}} ghost{{end}}">Switch to {{.Name}}, ${{.Monthly}} a month</button><p class="sub small" style="margin-top:6px">{{.Pitch}}</p></form>{{end}}{{end}}
+{{if .User.DodoCustomerID}}<form method="post" action="/billing/portal"><button class="btn ghost">Manage billing or cancel</button></form>{{end}}
 {{else}}<p class="sub">Get a report every Friday.</p>` + pricingBlock + `{{end}}</div>
 
 <div class="card" style="margin:16px 0"><h3>Settings</h3><form method="post" action="/app/settings">
@@ -205,10 +207,19 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		PayPerUse             bool
 		Credits, WeeklyCost   int
 		AlgoFull              bool
+		SwitchTo              *planSwitch
 		AlgoLatest            *algo.Update
 		AlgoNew               bool
 	}{pageData: d, Reports: reps, SendHour: s.Cfg.SendHour, PlanName: plans.Get(plan).Name, Paid: plan != "free"}
 	view.AlgoFull = plans.Get(plan).AlgoUpdates
+	switch plan {
+	case "starter":
+		view.SwitchTo = &planSwitch{Key: "creator", Name: "Creator", Monthly: plans.PriceUSD["creator"][0], Up: true,
+			Pitch: "Adds 14 ready-to-post posts a week, how X's algorithm works and an email when it changes, and more posts and replies read."}
+	case "creator":
+		view.SwitchTo = &planSwitch{Key: "starter", Name: "Starter", Monthly: plans.PriceUSD["starter"][0],
+			Pitch: "Keeps the weekly report. You lose the ready-to-post posts and the algorithm updates."}
+	}
 	if l, ok := store.AlgoFor(s.Store).Latest(); ok {
 		view.AlgoLatest, view.AlgoNew = &l, l.IsNew(now)
 	}
@@ -255,6 +266,13 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 	case "off":
 		view.Notice = "Agency mode is off. Your credits are still here."
 	}
+	switch c := r.URL.Query().Get("change"); c {
+	case "":
+	case "error":
+		view.Notice = "We couldn't change your plan. Nothing was charged. Please try again, or email us."
+	default:
+		view.Notice = "Your plan is switching to " + plans.Get(c).Name + ". It updates here within a minute, so refresh shortly."
+	}
 	switch r.URL.Query().Get("checkout") {
 	case "done":
 		switch r.URL.Query().Get("status") {
@@ -272,4 +290,11 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		}
 	}
 	dashTmpl.Execute(w, view)
+}
+
+// planSwitch is the button that moves a subscriber to the other plan.
+type planSwitch struct {
+	Key, Name, Pitch string
+	Monthly          int
+	Up               bool
 }

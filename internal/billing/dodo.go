@@ -135,6 +135,26 @@ func (c *Client) PortalLink(ctx context.Context, customerID, returnURL string) (
 	return out.Link, nil
 }
 
+// GetSubscription reads a subscription (we use its current product).
+func (c *Client) GetSubscription(ctx context.Context, subscriptionID string) (Subscription, error) {
+	var out Subscription
+	err := c.do(ctx, http.MethodGet, "/subscriptions/"+url.PathEscape(subscriptionID), nil, &out)
+	return out, err
+}
+
+// ChangePlan moves a subscription to another product now, charging or
+// crediting the difference for the rest of the period. If the charge fails
+// the plan stays as it was. The subscription.plan_changed webhook then
+// updates the user's plan.
+func (c *Client) ChangePlan(ctx context.Context, subscriptionID, productID string) error {
+	return c.do(ctx, http.MethodPost, "/subscriptions/"+url.PathEscape(subscriptionID)+"/change-plan", map[string]any{
+		"product_id":             productID,
+		"quantity":               1,
+		"proration_billing_mode": "prorated_immediately",
+		"on_payment_failure":     "prevent_change",
+	}, nil)
+}
+
 // CancelNow cancels a subscription immediately (used when a user deletes their account).
 func (c *Client) CancelNow(ctx context.Context, subscriptionID string) error {
 	return c.do(ctx, http.MethodPatch, "/subscriptions/"+url.PathEscape(subscriptionID),
