@@ -21,6 +21,7 @@ import (
 )
 
 type Idea struct {
+	Post   string `json:"post,omitempty"` // the full ready-to-post text
 	Hook   string `json:"hook"`
 	Format string `json:"format"`
 	Why    string `json:"why"`
@@ -61,7 +62,12 @@ type Facts struct {
 	Niche  string      `json:"niche,omitempty"`
 	Stats  stats.Stats `json:"stats"`
 	Tone   tone.Result `json:"tone"`
+	// Posts is how many ready-to-post posts to write (the plan's Ideas).
+	Posts int `json:"-"`
 }
+
+// MaxPostLen is the longest ready-to-post post we keep (X's limit is 280).
+const MaxPostLen = 280
 
 const systemPrompt = `You review a creator's week on X (Twitter) and give specific, honest advice.
 
@@ -75,9 +81,11 @@ HARD RULES
 - Write casually and directly, like a smart friend. Short sentences. No hype words.
 - If stats.coverage is set, the plan only read part of the week (see coverage). Don't call the totals "this week's" totals and don't compare them with last week; say they cover the posts and replies that were read.
 
-TOPICS AND IDEAS
+TOPICS AND READY-TO-POST POSTS
 - "niche" is what this account mostly posts about, 1-3 words.
 - Label EVERY post in stats.posts with a topic of 2-4 words. Reuse the same label for posts on the same subject; use at most 6 different labels. No numbers in labels.
+- Each idea is a COMPLETE post they can publish as is, in "post": their voice, their casing and style, at most 270 characters, no hashtags unless they use them, no links. The first line must hook.
+- Never invent facts, results, numbers, money or personal stories in a post. Where a real number or detail is needed, write a placeholder in square brackets, e.g. "[your number]".
 - Each idea reuses the winning pattern of one of their good posts (its structure, format and angle: e.g. an analogy, a list thread, a hot take, a meme), named in "based_on" by post id from stats.posts.
 - Ideas should stretch into ADJACENT topics their audience also cares about, not repeat the same niche. DevOps -> AI agents for infra, cloud costs, developer careers, platform engineering. Marketing -> AI marketing, brand case studies, creator economy. At most 1 idea on exactly the niche itself. Each idea's "topic" names its subject in 2-4 words.
 
@@ -90,10 +98,10 @@ Return ONLY a JSON object:
   "bottom": [{"id": "<post id from bottom_posts>", "why": "why it underperformed, 1-2 sentences"}],
   "do": ["3 specific things to do more of"],
   "dont": ["3 specific things to stop or change"],
-  "ideas": [{"hook": "a first line for a new post in their voice", "format": "text|image|video|thread|poll", "topic": "2-4 words", "based_on": "<post id from stats.posts>", "why": "which pattern it borrows and why it should work, 1 sentence"}],
+  "ideas": [{"post": "the full post, ready to publish", "format": "text|image|video|thread|poll", "topic": "2-4 words", "based_on": "<post id from stats.posts>", "why": "which pattern it borrows and why it should work, 1 sentence"}],
   "reply_insight": "1-2 sentences on what their replies did for them"
 }
-Give exactly 5 ideas.`
+Give exactly POSTS_N ideas.`
 
 type grokOut struct {
 	Headline string `json:"headline"`
@@ -195,7 +203,7 @@ func (w *Writer) writeGrok(ctx context.Context, f Facts, checker *validate.Facts
 		return Insights{}, err
 	}
 	msgs := []grok.Message{
-		{Role: "system", Content: systemPrompt},
+		{Role: "system", Content: promptFor(f.Posts)},
 		{Role: "user", Content: "FACTS:\n" + string(factsJSON)},
 	}
 	var best *Insights
@@ -260,8 +268,21 @@ func fromGrok(o grokOut, f Facts) Insights {
 			in.BottomWhy[b.ID] = b.Why
 		}
 	}
-	if len(in.Ideas) > 5 {
-		in.Ideas = in.Ideas[:5]
+	var posts []Idea
+	for _, i := range in.Ideas {
+		i.Post = strings.TrimSpace(i.Post)
+		if i.Post == "" {
+			i.Post = strings.TrimSpace(i.Hook)
+		}
+		if i.Post == "" || len([]rune(i.Post)) > MaxPostLen {
+			continue
+		}
+		i.Hook = firstLine(i.Post)
+		posts = append(posts, i)
+	}
+	in.Ideas = posts
+	if len(in.Ideas) > max(f.Posts, 0) {
+		in.Ideas = in.Ideas[:max(f.Posts, 0)]
 	}
 	known := map[string]bool{}
 	for _, p := range f.Stats.Posts {
@@ -568,6 +589,12 @@ func Rules(f Facts) Insights {
 		in.Ideas = append(in.Ideas, Idea{Hook: short(stripMentions(s.TopReplies[0].Text), 90), Format: "text",
 			Why: "Your best reply worked as a take, so post it as its own post."})
 	}
+	for i := range in.Ideas {
+		in.Ideas[i].Post = in.Ideas[i].Hook
+	}
+	if len(in.Ideas) > max(f.Posts, 0) {
+		in.Ideas = in.Ideas[:max(f.Posts, 0)]
+	}
 	return in
 }
 
@@ -591,4 +618,22 @@ Do NOT include any numbers, counts, percentages or dates. One pattern per line, 
 		}
 	}
 	return out, nil
+}
+
+// promptFor fills in how many posts to write; with none, the AI skips ideas.
+func promptFor(n int) string {
+	if n <= 0 {
+		return strings.Replace(systemPrompt, "Give exactly POSTS_N ideas.", `Return "ideas": [] (no posts on this plan).`, 1)
+	}
+	return strings.Replace(systemPrompt, "POSTS_N", fmt.Sprint(n), 1)
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if r := []rune(s); len(r) > 100 {
+		s = string(r[:100]) + "…"
+	}
+	return s
 }

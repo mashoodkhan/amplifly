@@ -1,6 +1,7 @@
 package web
 
 import (
+	"amplifly/internal/plans"
 	"bytes"
 	"context"
 	"fmt"
@@ -76,7 +77,9 @@ func TestCampaignFlow(t *testing.T) {
 	defer done()
 	cs := s.Store.(store.Campaigns)
 	u, _, _ := s.Store.GetUser("42")
-	u.Plan = "agency"
+	plans.All["test20"] = plans.Limits{Name: "Test20", WeeklyReports: true, CampaignPosts: 20, WhiteLabel: true}
+	defer delete(plans.All, "test20")
+	u.Plan = "test20"
 	s.Store.UpsertUser(u)
 	ran := make(chan string, 4)
 	s.CampaignRun = fakeRun(cs, ran)

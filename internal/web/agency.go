@@ -1,7 +1,9 @@
 package web
 
 import (
+	"amplifly/internal/credits"
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -87,7 +89,7 @@ func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request, ownerID str
 	slots := slotsFor(owner, now)
 	if slots == 0 {
 		s.message(w, r, http.StatusForbidden, "Invite not active",
-			"@"+owner.Username+" needs an active Agency plan to add accounts. Ask them to check their plan, then try the link again.")
+			"@"+owner.Username+" needs agency mode switched on to add accounts. Ask them to check, then try the link again.")
 		return
 	}
 	if acct.ID == owner.ID {
@@ -118,7 +120,7 @@ func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request, ownerID str
 	}
 	if !alreadyOurs && len(store.Linked(s.Store, owner.ID)) >= slots {
 		s.message(w, r, http.StatusForbidden, "No free slots",
-			fmt.Sprintf("@%s has already added %d client accounts, the most their plan allows. They can remove one from their dashboard to make room.", owner.Username, slots))
+			fmt.Sprintf("@%s has already added %d client accounts, the most agency mode allows. They can remove one from their dashboard to make room.", owner.Username, slots))
 		return
 	}
 
@@ -141,9 +143,32 @@ func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request, ownerID str
 	}
 	s.Log.Info("agency account linked", "owner", owner.Username, "account", u.Username)
 
-	// First report straight away (paid plan, so no free-report guards).
+	// First report straight away (paid plan, so no free-report guards). On
+	// pay-as-you-go it's charged like a weekly report, and refunded if it fails.
 	if reps, _ := s.Store.ListReports(u.ID); len(reps) == 0 && s.Runner != nil {
-		go func(id, tz string) {
+		var used map[string]int
+		if plans.Get(plans.Effective(owner, now)).PayPerUse {
+			cs, ok := s.Store.(store.Credits)
+			err := errors.New("credits unavailable")
+			if ok {
+				err = cs.UpdateCredits(owner.ID, func(l *credits.Ledger) error {
+					var e error
+					used, e = l.Spend(plans.CreditsWeeklyReport, now)
+					return e
+				})
+			}
+			if err != nil {
+				u.FreeReportNote = "Reports for this account start once @" + owner.Username + " has credits."
+				s.Store.UpsertUser(u)
+				if cur, ok := s.currentUser(r); ok && cur.ID == owner.ID {
+					http.Redirect(w, r, "/app?linked="+url.QueryEscape(u.Username)+"&nocredits=1", http.StatusSeeOther)
+					return
+				}
+				s.message(w, r, http.StatusOK, "You're connected", "@"+u.Username+" is connected to @"+owner.Username+". Reports start once they add credits.")
+				return
+			}
+		}
+		go func(id, tz, payer string, used map[string]int) {
 			loc, err := time.LoadLocation(tz)
 			if err != nil {
 				loc = time.UTC
@@ -152,8 +177,11 @@ func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request, ownerID str
 			defer cancel()
 			if _, err := s.Runner.Run(ctx, id, window.Signup(time.Now(), loc)); err != nil {
 				s.Log.Error("linked account first report failed", "user", id, "err", err)
+				if cs, ok := s.Store.(store.Credits); ok && used != nil {
+					cs.UpdateCredits(payer, func(l *credits.Ledger) error { l.Refund(used, time.Now()); return nil })
+				}
 			}
-		}(u.ID, u.Timezone)
+		}(u.ID, u.Timezone, owner.ID, used)
 	}
 
 	if cur, ok := s.currentUser(r); ok && cur.ID == owner.ID {
@@ -162,7 +190,7 @@ func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request, ownerID str
 	}
 	s.message(w, r, http.StatusOK, "You're connected",
 		"@"+u.Username+" is now connected to @"+owner.Username+"'s "+s.Cfg.ProductName+
-			" plan. They'll get a report on this account every Friday. Access is read-only, and you can revoke it any time in your X settings under Connected apps. You can close this tab.")
+			" agency account. They'll get a report on this account every Friday. Access is read-only, and you can revoke it any time in your X settings under Connected apps. You can close this tab.")
 }
 
 // revokeTokens disconnects an X account (best effort).
@@ -203,4 +231,46 @@ func (s *Server) canSeeReports(viewer model.User, userID string) bool {
 	}
 	u, ok, err := s.Store.GetUser(userID)
 	return err == nil && ok && u.OwnerID != "" && u.OwnerID == viewer.ID
+}
+
+// loginPlan is the plan picked before signing in: ?plan=creator, or
+// ?agency=1 for pay-as-you-go agency mode.
+func loginPlan(r *http.Request) string {
+	if r.URL.Query().Get("agency") == "1" {
+		return "agency"
+	}
+	return r.URL.Query().Get("plan")
+}
+
+// POST /app/agency/start turns on pay-as-you-go agency mode. There's no
+// subscription: weekly reports for each account are paid with credits.
+func (s *Server) agencyStart(w http.ResponseWriter, r *http.Request, u model.User) {
+	if u.OwnerID != "" {
+		http.Redirect(w, r, "/app", http.StatusSeeOther)
+		return
+	}
+	if p := plans.Effective(u, time.Now()); p != "free" && p != "agency" {
+		s.message(w, r, http.StatusBadRequest, "Cancel your plan first",
+			"Agency mode is pay as you go. Cancel your "+plans.Get(p).Name+" plan in Manage billing, then switch on agency mode.")
+		return
+	}
+	u.Plan, u.PlanEndsAt = "agency", time.Time{}
+	if err := s.Store.UpsertUser(u); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/app?agency=on", http.StatusSeeOther)
+}
+
+// POST /app/agency/stop turns agency mode off. Client accounts stay but their
+// weekly reports stop; unused credits stay on the account.
+func (s *Server) agencyStop(w http.ResponseWriter, r *http.Request, u model.User) {
+	if u.Plan == "agency" {
+		u.Plan = ""
+		if err := s.Store.UpsertUser(u); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
+	}
+	http.Redirect(w, r, "/app?agency=off", http.StatusSeeOther)
 }

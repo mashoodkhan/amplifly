@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"strings"
 	"testing"
 
 	"amplifly/internal/stats"
@@ -26,7 +27,7 @@ func TestCleanLabel(t *testing.T) {
 }
 
 func TestFromGrokTopicsAndIdeas(t *testing.T) {
-	f := Facts{Stats: stats.Stats{Posts: []stats.PostLite{{ID: "1", Impressions: 10}, {ID: "2", Impressions: 30}}}}
+	f := Facts{Posts: 5, Stats: stats.Stats{Posts: []stats.PostLite{{ID: "1", Impressions: 10}, {ID: "2", Impressions: 30}}}}
 	var o grokOut
 	o.Niche = "DevOps"
 	o.Topics = append(o.Topics, struct {
@@ -43,5 +44,21 @@ func TestFromGrokTopicsAndIdeas(t *testing.T) {
 	}
 	if in.Ideas[0].BasedOn != "2" || in.Ideas[1].BasedOn != "" || in.Ideas[1].Topic != "" {
 		t.Fatalf("ideas %+v", in.Ideas)
+	}
+}
+
+func TestReadyPostsCountAndLength(t *testing.T) {
+	f := Facts{Posts: 2, Stats: stats.Stats{Posts: []stats.PostLite{{ID: "1"}}}}
+	long := strings.Repeat("x", MaxPostLen+1)
+	o := grokOut{Ideas: []Idea{{Post: "first line\nsecond"}, {Post: long}, {Hook: "hook only"}, {Post: "fourth"}}}
+	in := fromGrok(o, f)
+	if len(in.Ideas) != 2 || in.Ideas[0].Hook != "first line" || in.Ideas[1].Post != "hook only" {
+		t.Fatalf("%+v", in.Ideas)
+	}
+	if !strings.Contains(promptFor(14), "Give exactly 14 ideas") || !strings.Contains(promptFor(0), `"ideas": []`) {
+		t.Fatal("prompt post count")
+	}
+	if got := Rules(Facts{Posts: 0}).Ideas; len(got) != 0 {
+		t.Fatalf("starter got ideas: %v", got)
 	}
 }

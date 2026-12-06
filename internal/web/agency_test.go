@@ -1,7 +1,9 @@
 package web
 
 import (
+	"amplifly/internal/plans"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -73,7 +75,7 @@ func TestAgencyLinking(t *testing.T) {
 	owner.Plan = "creator"
 	owner.Email = "agency@example.com"
 	s.Store.UpsertUser(owner)
-	if resp, body := signInViaInvite(t, app, s.inviteToken("42", now), nil); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "Agency plan") {
+	if resp, body := signInViaInvite(t, app, s.inviteToken("42", now), nil); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "agency mode") {
 		t.Fatalf("creator owner: status %d", resp.StatusCode)
 	}
 
@@ -133,13 +135,14 @@ func TestAgencyLinking(t *testing.T) {
 		t.Fatalf("self link: %d", resp.StatusCode)
 	}
 
-	// Slots: 4 clients max. Fill the remaining 3, then a 5th is refused.
-	for _, id := range []string{"78", "79", "80"} {
+	// Slots: fill every remaining client slot, then one more is refused.
+	for i := 2; i <= plans.Get("agency").Accounts-1; i++ {
+		id := fmt.Sprint(1000 + i)
 		s.Store.UpsertUser(model.User{ID: id, Username: "c" + id, OwnerID: "42", Plan: "free", CreatedAt: now})
 	}
 	meID, meName = "81", "one_too_many"
 	if resp, body := signInViaInvite(t, app, s.inviteToken("42", now), nil); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "No free slots") {
-		t.Fatalf("5th client: %d", resp.StatusCode)
+		t.Fatalf("client over the limit: %d", resp.StatusCode)
 	}
 	// Re-linking an existing client (e.g. to refresh tokens) still works when full.
 	meID, meName = "77", "client_one"
@@ -153,7 +156,7 @@ func TestAgencyLinking(t *testing.T) {
 	}
 
 	// Downgrade: client reports pause (plan falls to free).
-	owner.Plan = "pro"
+	owner.Plan = "creator"
 	s.Store.UpsertUser(owner)
 	if p := store.PlanFor(s.Store, c, now); p != "free" {
 		t.Fatalf("after owner downgrade client plan = %s", p)

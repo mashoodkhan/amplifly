@@ -103,6 +103,7 @@ var funcs = template.FuncMap{
 	"blocklabel": stats.BlockLabel,
 	"upper":      strings.ToUpper,
 	"minus":      func(a, b int) int { return a - b },
+	"odd":        func(i int) bool { return i%2 == 1 },
 	// barw is value as a % of max for bar widths, at least 2 so tiny values still show.
 	"barw": func(v, max int64) int {
 		if max <= 0 || v <= 0 {

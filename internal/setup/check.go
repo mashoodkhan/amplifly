@@ -359,9 +359,9 @@ func (c *Checker) dodo(ctx context.Context) {
 		}
 	}
 	if missing > 0 {
-		c.add(Fail, a, fmt.Sprintf("%d of 8 product IDs not set", missing), "Run the Dodo setup (creates them and prints the IDs)")
+		c.add(Fail, a, fmt.Sprintf("%d of %d product IDs not set", missing, 2*len(plans.Paid)), "Run the Dodo setup (creates them and prints the IDs)")
 	} else if bad == 0 {
-		c.add(OK, a, "all 8 products exist with the right prices", "")
+		c.add(OK, a, fmt.Sprintf("all %d products exist with the right prices", 2*len(plans.Paid)), "")
 	}
 	c.dodoPacks(ctx, d)
 	secret := strings.TrimPrefix(cfg.DodoWebhookSecret, "whsec_")

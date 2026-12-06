@@ -75,8 +75,8 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 	if err := DodoSetup(context.Background(), f, "Amplifly", "https://amplifly.app", &env, &log); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.created) != 8 {
-		t.Fatalf("created %d products, want 8", len(f.created))
+	if len(f.created) != 4 {
+		t.Fatalf("created %d products, want 4", len(f.created))
 	}
 	want := map[string]int{"Amplifly Creator (monthly)": 1500, "Amplifly Agency (yearly)": 99000, "Amplifly Starter (monthly)": 700}
 	for _, c := range f.created {
@@ -88,10 +88,10 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 		}
 	}
 	m := envMap(env.String())
-	if len(f.createdPacks) != 3 || f.createdPacks[1].Cents != 14900 || f.createdPacks[1].Metadata["amplifly_key"] != "credits50" {
+	if len(f.createdPacks) != 4 || f.createdPacks[2].Cents != 14900 || f.createdPacks[2].Metadata["amplifly_key"] != "credits50" {
 		t.Fatalf("packs: %+v", f.createdPacks)
 	}
-	if len(m) != 12 || m["DODO_PRODUCT_CREDITS50"] == "" || m["DODO_PRODUCT_PRO_YEARLY"] == "" || !strings.HasPrefix(m["DODO_WEBHOOK_SECRET"], "whsec_") {
+	if len(m) != 9 || m["DODO_PRODUCT_CREDITS50"] == "" || m["DODO_PRODUCT_CREATOR_YEARLY"] == "" || !strings.HasPrefix(m["DODO_WEBHOOK_SECRET"], "whsec_") {
 		t.Fatalf("env output: %v", m)
 	}
 	if len(f.hookURLs) != 1 || f.hookURLs[0] != "https://amplifly.app/webhooks/dodo" {
@@ -103,7 +103,7 @@ func TestDodoSetupCreatesOnceAndIsIdempotent(t *testing.T) {
 	if err := DodoSetup(context.Background(), f, "Amplifly", "https://amplifly.app/", &env2, &log); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.created) != 8 || len(f.createdPacks) != 3 || len(f.hookURLs) != 1 {
+	if len(f.created) != 4 || len(f.createdPacks) != 4 || len(f.hookURLs) != 1 {
 		t.Fatalf("second run created more: %d products, %d hooks", len(f.created), len(f.hookURLs))
 	}
 	if env2.String() != env.String() {
@@ -183,7 +183,7 @@ func TestCheckAllGood(t *testing.T) {
 	if c.Failed() {
 		t.Fatalf("expected no failures:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "Ready.") || !strings.Contains(out.String(), "all 8 products") || !strings.Contains(out.String(), "all 3 credit packs") {
+	if !strings.Contains(out.String(), "Ready.") || !strings.Contains(out.String(), "all 4 products") || !strings.Contains(out.String(), "all 4 credit packs") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 }
@@ -209,7 +209,7 @@ func TestCheckCatchesProblems(t *testing.T) {
 	s := out.String()
 	for _, want := range []string{"X_CLIENT_ID is not set", "X_REDIRECT_URL is http://localhost", "X_BEARER_TOKEN rejected",
 		"grok-typo not in your key's model list", "grok-good", "LEGAL_NAME is not set", "amplifly.app is pending",
-		"pdt_missing", "7 of 8 product IDs not set", "DODO_WEBHOOK_SECRET missing", "test payments"} {
+		"pdt_missing", "3 of 4 product IDs not set", "DODO_WEBHOOK_SECRET missing", "test payments"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}

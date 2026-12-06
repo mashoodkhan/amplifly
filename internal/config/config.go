@@ -135,7 +135,7 @@ func Load() Config {
 func (c *Config) loadProducts() {
 	c.DodoProducts = map[string]string{}
 	c.DodoProductFor = map[string]string{}
-	for _, plan := range []string{"starter", "creator", "pro", "agency"} {
+	for _, plan := range []string{"starter", "creator", "agency"} {
 		for _, iv := range []struct{ env, key string }{{"MONTHLY", "month"}, {"YEARLY", "year"}} {
 			id := strings.TrimSpace(os.Getenv("DODO_PRODUCT_" + strings.ToUpper(plan) + "_" + iv.env))
 			if id != "" {

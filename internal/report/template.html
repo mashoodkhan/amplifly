@@ -124,9 +124,25 @@
   td.n,th.n{text-align:right}
   ul.trends{margin:0;padding-left:16px;font-size:13.5px}ul.trends li{margin-bottom:5px}
   .pdfnav{display:none}
+  .dayp{border-top:1px solid var(--line)}
+  .dayp summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;padding:10px 0;font-weight:800;font-size:13px;letter-spacing:.03em}
+  .dayp summary::-webkit-details-marker{display:none}
+  .dayp summary span{flex:1}
+  .dayp summary small{font-weight:600;color:var(--sub);letter-spacing:0}
+  .dayp summary:after{content:"+";font-size:18px;color:var(--sub);margin-left:8px}
+  .dayp[open] summary:after{content:"–"}
+  .pp{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+  .pmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+  .ptime{font-size:11.5px;font-weight:700;color:var(--ink);background:var(--paper);border-radius:6px;padding:1px 7px}
+  .ptext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.45}
+  .pact{display:flex;gap:8px;margin-top:9px}
+  .pbtn{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:5px 12px;cursor:pointer;text-decoration:none}
+  .pbtn.dark{background:#0F1419;color:#fff;border-color:#0F1419}
+  .pp .from{font-size:11.5px;color:var(--sub);margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pp .from a{text-decoration:none;color:var(--ink)}
   .upsell{background:linear-gradient(180deg,#F4F2FF,#fff)!important;border-color:#DCD5FF!important}
   .cta{display:inline-block;background:#0F1419;color:#fff;font-weight:700;font-size:13.5px;text-decoration:none;border-radius:9px;padding:8px 14px}
-  @media print{.upsell{display:none}}
+  @media print{.upsell,.pact{display:none}.dayp>*{display:block}}
   footer{color:var(--faint);font-size:11.5px;text-align:center;margin-top:18px;line-height:1.6}
 
   @media (max-width:420px){.dd,.two{grid-template-columns:1fr}}
@@ -301,37 +317,37 @@
 
 <!-- ============ NEXT WEEK ============ -->
 <div class="panel p3" id="next">
-  {{if .R.FreeTier}}
-  <div class="tile upsell">
-    <h2>See what to post next</h2>
-    <p class="q">Paid plans add an AI read of your posts on top of these numbers:</p>
-    <ul class="trends"><li>Your topics, ranked by views</li><li>A 5-post plan for next week, with hooks in nearby niches</li><li>Why each post worked or flopped, in plain words</li><li>A fresh report every week</li></ul>
-    <p style="margin:10px 0 0"><a class="cta" href="{{.BaseURL}}/app?upgrade=creator">See plans</a></p>
-  </div>
-  {{end}}
   <h2 class="ph">Next week</h2>
   {{if .Plan}}
   <div class="tile">
-    <h2>Your post plan</h2>
-    <p class="q">What worked for you, aimed at nearby topics your audience also follows</p>
-    {{range .Plan}}
-    <div class="slot">
-      {{if .Day}}<div class="day"><b>{{upper .Day}}</b><span>{{.Time}}</span></div>{{else}}<div class="day any"><b>ANY</b><span>day</span></div>{{end}}
-      <div>
-        <div>{{with .Topic}}<span class="tag">{{.}}</span>{{end}}{{with .Format}}<span class="pill">{{.}}</span>{{end}}</div>
-        <div class="hook">{{.Hook}}</div>
-        {{if .FromText}}<div class="from">Pattern from <a href="{{.FromURL}}">“{{short .FromText 60}}”</a> · {{compact .FromImpression}} views</div>{{end}}
-        {{with .Why}}<div class="w">{{.}}</div>{{end}}
-      </div>
+    <h2>Your posts for the week</h2>
+    <p class="q">{{len .Plan}} posts, 2 a day at your best times, built on what worked for you and aimed at nearby topics. Edit anything in [brackets] before posting.</p>
+    {{range $di, $d := .Days}}
+    <details class="dayp"{{if eq $di 0}} open{{end}}><summary><span>{{upper $d.Day}}</span><small>{{len $d.Posts}} posts</small></summary>
+    {{range $p := $d.Posts}}
+    <div class="pp">
+      <div class="pmeta"><span class="ptime">{{$p.Time}}</span>{{with $p.Topic}}<span class="tag">{{.}}</span>{{end}}{{with $p.Format}}<span class="pill">{{.}}</span>{{end}}</div>
+      <div class="ptext">{{$p.Post}}</div>
+      <div class="pact"><button type="button" class="pbtn" onclick="var b=this;navigator.clipboard.writeText(b.closest('.pp').querySelector('.ptext').innerText).then(function(){b.textContent='Copied'})">Copy</button><a class="pbtn dark" href="https://x.com/intent/post?text={{urlquery $p.Post}}" target="_blank" rel="noopener">Post on X</a></div>
+      {{if $p.FromText}}<div class="from">Pattern from <a href="{{$p.FromURL}}">“{{short $p.FromText 60}}”</a> · {{compact $p.FromImpression}} views</div>{{end}}
     </div>
+    {{end}}
+    </details>
     {{end}}
   </div>
   {{end}}
-
   {{if or .R.Insights.Do .R.Insights.Dont}}
   <div class="tile dd">
     <div class="do"><h3>Keep doing</h3><ul>{{range $i, $x := .R.Insights.Do}}{{if lt $i 3}}<li>{{$x}}</li>{{end}}{{end}}</ul></div>
     <div class="stop"><h3>Change</h3><ul>{{range $i, $x := .R.Insights.Dont}}{{if lt $i 2}}<li>{{$x}}</li>{{end}}{{else}}<li>Nothing stood out this week.</li>{{end}}</ul></div>
+  </div>
+  {{end}}
+
+  {{if and (not .Plan) (not .BrandName)}}
+  <div class="tile upsell">
+    <h2>Want posts ready to go?</h2>
+    <p class="q">On Creator you get 14 posts every week, 2 a day at your best times, written in your voice from what worked for you. Tap once to post on X.</p>
+    <p style="margin:10px 0 0"><a class="cta" href="{{.BaseURL}}/app?upgrade=creator">Get Creator, $15 a month</a></p>
   </div>
   {{end}}
 

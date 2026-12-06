@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"html/template"
 	"net/http"
 	"time"
@@ -36,6 +37,11 @@ func agencyCard() planCard {
 	return planCard{Key: "agency", Name: plans.Get("agency").Name, Monthly: p[0], Year: p[1], L: plans.Get("agency")}
 }
 
+type rates struct{ Weekly, Launch, LaunchQuotes, Campaign, Accounts int }
+
+var creditRates = rates{Weekly: plans.CreditsWeeklyReport, Launch: plans.CreditsLaunch, LaunchQuotes: plans.LaunchBaseQuotes,
+	Campaign: plans.CreditsCampaignPost, Accounts: plans.Get("agency").Accounts - 1}
+
 type pageData struct {
 	Product, Support, LegalName, Country string
 	Updated                              string
@@ -47,7 +53,8 @@ type pageData struct {
 	Billing                              bool
 	CheckerOn                            bool // free account checker is on
 	Packs                                []plans.Pack
-	PacksOn                              bool // credit packs can be bought
+	Rates                                rates // pay-per-use prices in credits
+	PacksOn                              bool  // credit packs can be bought
 	Year                                 int
 	BodyClass                            string
 	TickerTimes                          []int // the ticker content is repeated twice for a seamless loop
@@ -56,7 +63,7 @@ type pageData struct {
 func (s *Server) data(r *http.Request) pageData {
 	d := pageData{Product: s.Cfg.ProductName, Support: s.Cfg.SupportEmail, LegalName: s.Cfg.LegalName,
 		Country: s.Cfg.LegalCountry, Updated: "December 5, 2026", Plans: planCards(), Agency: agencyCard(), Free: plans.Get("free"),
-		Billing: s.Cfg.BillingEnabled(), Packs: plans.Packs, Year: time.Now().Year(),
+		Billing: s.Cfg.BillingEnabled(), Packs: plans.Packs, Rates: creditRates, Year: time.Now().Year(),
 		CheckerOn: s.Cfg.CheckerEnabled && s.Cfg.XBearerToken != ""}
 	d.PacksOn = d.Billing && len(s.Cfg.DodoPackFor) == len(plans.Packs)
 	if u, ok := s.currentUser(r); ok {
@@ -76,12 +83,12 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 {{range .Reports}}<p><a href="/r/{{.ID}}"><b>{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</b></a>{{if .Partial}} <span class="sub">(first report)</span>{{end}}<br><span class="sub">{{.Headline}}</span></p>
 {{else}}{{if .User.FreeReportNote}}<p class="sub">{{.User.FreeReportNote}}</p>{{else}}<p class="sub">Your first report is being made. Refresh in a minute.</p>{{end}}{{end}}</div>
 
-{{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Campaign reports</h3>
-<p class="sub">Paid creators to post about a launch? Paste their post links and see what each post really did, who to book again and what to pay next time.</p>
-<p><a class="btn ghost small" href="/app/campaigns">Open campaign reports</a></p></div>{{end}}
+{{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Launch and campaign reports</h3>
+<p class="sub">Launched something? Paste your launch post and see the views and engagement every quote brought. Paid creators to post? Paste their links and see who to book again. Paid with credits.</p>
+<p><a class="btn ghost small" href="/app/launches">Launch reports</a> <a class="btn ghost small" href="/app/campaigns">Campaign reports</a></p></div>{{end}}
 
 {{if .Agency}}<div class="card" style="margin:16px 0"><h3>Client accounts <span class="sub" style="font-weight:400">({{len .Linked}} of {{.Slots}})</span></h3>
-{{if not .AgencyActive}}<div class="notice">Your plan no longer includes client accounts, so their weekly reports are paused. Choose Agency again to restart them.</div>{{end}}
+{{if not .AgencyActive}}<div class="notice">Agency mode is off, so client reports are paused. Switch it on again under Plan and billing.</div>{{else if lt .Credits .WeeklyCost}}<div class="notice">You have {{.Credits}} credits. Each account's weekly report takes {{.WeeklyCost}}, so reports will pause until you <a href="/#credits">buy credits</a>.</div>{{end}}
 {{range .Linked}}<div style="border-top:1px solid var(--line);padding:12px 0"><b>@{{.User.Username}}</b>
   {{range .Reports}}<br><a href="/r/{{.ID}}">{{if eq .Kind "midweek"}}Tuesday check · {{end}}{{.WindowLabel}}</a>{{if .Partial}} <span class="sub">(first report)</span>{{end}} <span class="sub">{{.Headline}}</span>{{else}}<br><span class="sub">First report is being made. Refresh in a minute.</span>{{end}}
   <form method="post" action="/app/accounts/{{.User.ID}}/remove" style="margin-top:6px" onsubmit="return confirm('Remove @{{.User.Username}} and delete its reports?')"><button class="btn ghost small">Remove</button></form></div>
@@ -92,6 +99,9 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 
 <div class="card" style="margin:16px 0"><h3>Plan and billing</h3>
 {{if .ManagedBy}}<p class="sub">This account is managed by @{{.ManagedBy}} on their Agency plan. Reports go to them.</p>
+{{else if .PayPerUse}}<p class="sub">Agency mode, pay as you go. <b>{{.Credits}} credits</b> left. Each account's weekly report takes {{.WeeklyCost}} credits, a launch report {{.Rates.Launch}}, a campaign post {{.Rates.Campaign}}.</p>
+<p><a class="btn small" href="/#credits">Buy credits</a> <a class="btn ghost small" href="/app/campaigns">Campaign and launch reports</a></p>
+<form method="post" action="/app/agency/stop" onsubmit="return confirm('Switch off agency mode? Client reports stop; your credits stay.')"><button class="btn ghost small">Switch off agency mode</button></form>
 {{else if .Paid}}<p class="sub">You're on {{.PlanName}}.</p>{{if .User.DodoCustomerID}}<form method="post" action="/billing/portal"><button class="btn ghost">Manage billing, change or cancel plan</button></form>{{end}}
 {{else}}<p class="sub">Get a report every Friday.</p>` + pricingBlock + `{{end}}</div>
 
@@ -187,8 +197,16 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		Slots                 int
 		InviteURL             string
 		CompetitorSlots       int
+		PayPerUse             bool
+		Credits, WeeklyCost   int
 	}{pageData: d, Reports: reps, SendHour: s.Cfg.SendHour, PlanName: plans.Get(plan).Name, Paid: plan != "free"}
 	view.CompetitorSlots = plans.Get(plan).Competitors
+	view.PayPerUse, view.WeeklyCost = plans.Get(plan).PayPerUse && u.OwnerID == "", plans.CreditsWeeklyReport
+	if cr, ok := s.Store.(store.Credits); ok {
+		if l, err := cr.GetCredits(u.ID); err == nil {
+			view.Credits = l.Balance(now)
+		}
+	}
 	if u.OwnerID != "" {
 		if o, ok, _ := s.Store.GetUser(u.OwnerID); ok {
 			view.ManagedBy = o.Username
@@ -218,6 +236,12 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u model.User)
 		view.Notice = "@" + n + " was added. Its first report is being made now."
 	} else if n := r.URL.Query().Get("removed"); n != "" {
 		view.Notice = "@" + n + " was removed and its reports deleted."
+	}
+	switch r.URL.Query().Get("agency") {
+	case "on":
+		view.Notice = "Agency mode is on. Buy credits, then add client accounts below. Each account's weekly report takes " + fmt.Sprint(plans.CreditsWeeklyReport) + " credits."
+	case "off":
+		view.Notice = "Agency mode is off. Your credits are still here."
 	}
 	switch r.URL.Query().Get("checkout") {
 	case "done":

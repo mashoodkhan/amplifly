@@ -77,10 +77,10 @@ footer.site a{text-decoration:none}footer.site a:hover{text-decoration:underline
 .menu-panel a{display:block;padding:12px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px}
 .menu-panel a:hover{background:var(--tint)}
 .menu-panel .btn{display:flex;margin-top:6px;color:#fff}
-.packrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.packrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .pack{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:4px}
 .pack .price{margin:2px 0}.pack form,.pack a.btn{margin-top:8px}
-@media(max-width:560px){.packrow{grid-template-columns:1fr}}
+@media(max-width:560px){.packrow{grid-template-columns:1fr 1fr}}
 @media(max-width:860px){.g3,.g4{grid-template-columns:1fr}.navlinks .opt{display:none}.menu{display:block}.navlinks{gap:10px}}
 @media(max-width:440px){.navlinks .cta{display:none}.w{padding:0 18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -112,21 +112,19 @@ const layoutBottom = `</main>
 const pricingBlock = `
 <div class="plans">
   <div class="plan"><h3>Free</h3><div class="price">$0</div><p class="sub small">One report, to see what it can do</p>
-    <ul class="ticks"><li>Your last 7 days, fully analysed</li><li>Top posts and why they worked</li><li>Charts and tone check</li><li>{{.Free.Ideas}} post ideas</li><li class="no">Weekly reports</li></ul>
+    <ul class="ticks"><li>Your last 7 days, fully analysed</li><li>What worked and what to avoid</li><li>Charts and tone check</li><li class="no">Ready-to-post posts</li><li class="no">Weekly reports</li></ul>
     {{if not .User}}<a class="btn ghost" href="/auth/x/login">Get my free report</a>{{end}}</div>
   {{range .Plans}}
   <div class="plan{{if .Popular}} pop{{end}}">{{if .Popular}}<span class="tag">Recommended</span>{{end}}<h3>{{.Name}}</h3>
     <div class="price">${{.Monthly}}<small>a month</small></div><p class="sub small">or ${{.Year}} a year, 2 months free</p>
     <ul class="ticks">
       <li>Report every Friday</li>
+      <li>What worked and what to avoid</li>
       <li>Up to {{.L.OriginalCap}} posts and {{.L.ReplyCap}} replies a week</li>
-      <li>Week-over-week changes</li>
-      <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
+      <li>Week-over-week changes and tone check</li>
+      <li {{if not .L.Ideas}}class="no"{{end}}>{{if .L.Ideas}}{{.L.Ideas}} ready-to-post posts every week, in your voice{{else}}Ready-to-post posts{{end}}</li>
       <li {{if not .L.NicheTrends}}class="no"{{end}}>What's working in your niche</li>
-      <li>Tone check and {{.L.Ideas}} post ideas</li>
-      {{if .L.Competitors}}<li>Compare with {{.L.Competitors}} competitors</li>{{end}}
-      {{if .L.MidWeekCheck}}<li>Tuesday check on your week so far</li>{{end}}
-      {{if .L.CampaignPosts}}<li>Campaign reports: {{.L.CampaignPosts}} creator posts a month</li>{{end}}
+      <li {{if not .L.FullReplyStats}}class="no"{{end}}>Full reply analysis</li>
     </ul>
     {{if $.User}}{{if $.Billing}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
       <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
@@ -134,17 +132,15 @@ const pricingBlock = `
     {{else}}<a class="btn{{if not .Popular}} ghost{{end}}" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}
   </div>{{end}}
 </div>
-{{with .Agency}}<div class="plan agency">
-  <div><span class="tag">For agencies and brand teams</span><h3>{{.Name}}</h3><div class="price">${{.Monthly}}<small>a month</small></div><p class="sub small">or ${{.Year}} a year</p></div>
-  <ul class="ticks"><li>Up to {{.L.Accounts}} accounts on one bill, yours and your clients'</li><li>A full report for every account, every Friday</li><li>Every report sent to you, ready to forward as a PDF</li><li>Campaign reports: {{.L.CampaignPosts}} creator posts a month</li><li>Your logo and colours on client reports</li></ul>
-  <div>{{if $.User}}{{if and $.Billing (not $.User.OwnerID)}}<form method="post" action="/billing/checkout"><input type="hidden" name="plan" value="{{.Key}}">
-      <button class="btn" name="interval" value="month">Choose {{.Name}}</button>
-      <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
-    {{else}}<a class="btn" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}</div>
-</div>{{end}}
+<div class="plan agency" id="agency">
+  <div><span class="tag">For agencies and brand teams</span><h3>Agency</h3><div class="price">Pay as you go</div><p class="sub small">No subscription. Buy credits, use them for any client. Credits last 12 months.</p></div>
+  <ul class="ticks"><li>Weekly report + 14 ready posts for a client account: <b>{{.Rates.Weekly}} credits</b> a week</li><li>Launch report, every quote of your launch post measured: <b>{{.Rates.Launch}} credits</b> (up to {{.Rates.LaunchQuotes}} quotes)</li><li>Campaign report: <b>{{.Rates.Campaign}} credit</b> per creator post</li><li>Up to {{.Rates.Accounts}} client accounts, your logo and colours on every report</li></ul>
+  <div>{{if $.User}}{{if not $.User.OwnerID}}{{if eq $.User.Plan "agency"}}<a class="btn" href="/app">Agency mode is on</a>{{else}}<form method="post" action="/app/agency/start"><button class="btn">Switch on agency mode</button></form>{{end}}{{end}}
+    {{else}}<a class="btn" href="/auth/x/login?agency=1">Start as an agency</a>{{end}}</div>
+</div>
 <div class="plan packs" id="credits">
-  <div><span class="tag">No subscription</span><h3>Pay per post</h3><p class="sub small">Campaign reports on any plan, Free included. One credit covers one creator post. Credits last 12 months, and a report that fails gives them back.</p></div>
-  <div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} posts</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a post</span>
+  <div><span class="tag">Credits</span><h3>Credit packs</h3><p class="sub small">For agencies, and for anyone who wants a launch or campaign report. A report that fails gives its credits back.</p></div>
+  <div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} credits</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a credit</span>
     {{if $.User}}{{if and $.PacksOn (not $.User.OwnerID)}}<form method="post" action="/billing/credits"><button class="btn ghost small" name="pack" value="{{.Key}}">Buy {{.Credits}} credits</button></form>{{end}}
     {{else}}<a class="btn ghost small" href="/auth/x/login">Sign in to buy</a>{{end}}</div>{{end}}</div>
 </div>`

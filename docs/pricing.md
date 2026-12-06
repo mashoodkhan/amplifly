@@ -1,3 +1,30 @@
+# Pricing (current)
+
+Creators pay a fixed price; agencies pay per use with credits. Worst case = every limit maxed, 20% VAT inside the price, international card fees (Dodo 4% + 1.5% + 0.5% subscriptions + 40c).
+
+| Plan | Price | Includes | Worst-case cost | Worst-case margin (monthly / yearly) |
+|---|---|---|---|---|
+| Starter | $7/mo, $70/yr | Weekly report, what worked, what to avoid | $1.60 | 68% / 64% |
+| Creator | $15/mo, $150/yr | + 14 ready-to-post posts a week (2 a day) | $5.98 | 47% / 38% |
+| Agency | Pay as you go | Credits, see below | per action | 69%+ |
+
+Credit packs (one-time, valid 12 months): 5 for $19, 10 for $39, 50 for $149, 200 for $449. Cheapest net per credit: $1.75 (200-pack).
+
+| Action | Credits | Worst-case X + AI cost | Margin at $1.75/credit |
+|---|---|---|---|
+| Weekly report for one account, incl. 14 ready posts | 2 | $1.08 | 69% |
+| Launch report, up to 100 quotes | 3 | $1.56 | 70% |
+| Each extra 25 quotes | 1 | $0.38 | 79% |
+| Campaign report, per creator post | 1 | $0.32 | 82% |
+
+Rule: no action may cost more than $0.55 per credit in X + AI. Failed reports give credits back; launch reports give back credits for quotes not read. Agency weekly reports pause (no X calls) when credits run out, and the agency is emailed.
+
+Free first report: no AI, at most ~$0.30 of X reads, one per X account ever, 10 a day max.
+
+---
+
+Older notes below are kept for history.
+
 # Pricing and margins
 
 Goal: **no plan can lose money, even for a user who maxes out every limit.**

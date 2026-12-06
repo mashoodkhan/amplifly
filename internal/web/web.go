@@ -39,7 +39,9 @@ type Server struct {
 	Mail    Mailer          // nil when email isn't configured (no email sign-in)
 	// CampaignRun makes a campaign report; nil uses Runner.RunCampaign (tests set it).
 	CampaignRun func(ctx context.Context, id string) error
-	Log         *slog.Logger
+	// LaunchRun makes a launch report; nil uses Runner.RunLaunch (tests set it).
+	LaunchRun func(ctx context.Context, id string) error
+	Log       *slog.Logger
 
 	billingMu  sync.Mutex
 	campaignMu sync.Mutex // campaign allowance and credit spending
@@ -84,6 +86,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /webhooks/dodo", s.dodoWebhook)
 	mux.HandleFunc("POST /app/delete", s.sameOrigin(s.requireUser(s.deleteAccount)))
 	mux.HandleFunc("POST /app/accounts/{id}/remove", s.sameOrigin(s.requireUser(s.removeLinked)))
+	mux.HandleFunc("POST /app/agency/start", s.sameOrigin(s.requireUser(s.agencyStart)))
+	mux.HandleFunc("POST /app/agency/stop", s.sameOrigin(s.requireUser(s.agencyStop)))
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /waitlist", s.sameOrigin(s.joinWaitlist))
 	mux.HandleFunc("POST /auth/email", s.sameOrigin(s.sendEmailLink))
@@ -100,6 +104,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/campaigns", s.sameOrigin(s.requireUser(s.createCampaign)))
 	mux.HandleFunc("POST /app/brand", s.sameOrigin(s.requireUser(s.saveBrand)))
 	mux.HandleFunc("GET /c/{id}", s.viewCampaign)
+	mux.HandleFunc("GET /app/launches", s.requireUser(s.launchesPage))
+	mux.HandleFunc("POST /app/launches", s.sameOrigin(s.requireUser(s.createLaunch)))
+	mux.HandleFunc("GET /l/{id}", s.requireUser(s.viewLaunch))
+	mux.HandleFunc("POST /l/{id}/delete", s.sameOrigin(s.requireUser(s.deleteLaunch)))
 	mux.HandleFunc("POST /c/{id}/share", s.sameOrigin(s.requireUser(s.shareCampaign)))
 	mux.HandleFunc("POST /c/{id}/delete", s.sameOrigin(s.requireUser(s.deleteCampaign)))
 	mux.HandleFunc("POST /admin/run", s.admin(s.adminRun))
@@ -235,7 +243,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			delete(s.pending, k)
 		}
 	}
-	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: r.URL.Query().Get("plan"), owner: owner, email: s.emailIntent(r), expires: now.Add(10 * time.Minute)}
+	s.pending[p.State] = pendingLogin{verifier: p.Verifier, tz: tz, plan: loginPlan(r), owner: owner, email: s.emailIntent(r), expires: now.Add(10 * time.Minute)}
 	s.pendingMu.Unlock()
 	http.Redirect(w, r, s.OAuth.AuthURL(p), http.StatusFound)
 }
@@ -296,7 +304,13 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setSession(w, u.ID)
 	next := "/app"
-	if pl.plan != "" {
+	if pl.plan == "agency" {
+		if plans.Effective(u, time.Now()) == "free" && u.OwnerID == "" {
+			u.Plan, u.PlanEndsAt = "agency", time.Time{}
+			s.Store.UpsertUser(u)
+		}
+		next = "/app?agency=on"
+	} else if pl.plan != "" {
 		next = "/app?upgrade=" + url.QueryEscape(pl.plan)
 	}
 
@@ -511,7 +525,7 @@ func (s *Server) adminPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch p := r.URL.Query().Get("plan"); p {
-	case "free", "starter", "creator", "pro", "agency":
+	case "free", "starter", "creator", "agency":
 		u.Plan = p
 	default:
 		http.Error(w, "bad plan", http.StatusBadRequest)

@@ -147,7 +147,7 @@ func (r *Runner) Run(ctx context.Context, userID string, w model.Window) (*repor
 		Prev: prev, RepliesCapped: fetched.RepliesCapped || fetched.BudgetHit, OriginalsCapped: fetched.OriginalsCapped})
 	tr := tone.Analyze(fetched.Posts)
 
-	facts := insights.Facts{Window: window.Label(w), Niche: u.Niche, Stats: st, Tone: tr}
+	facts := insights.Facts{Window: window.Label(w), Niche: u.Niche, Stats: st, Tone: tr, Posts: lim.Ideas}
 	freeTier := plan == "free"
 	var in insights.Insights
 	if freeTier && !r.Cfg.AIForFree {

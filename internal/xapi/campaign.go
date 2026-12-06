@@ -182,3 +182,63 @@ func toComments(ts []pubTweet, skipAuthor string, max int) []Comment {
 	}
 	return out
 }
+
+// QuoteWithAuthor is a quote post with its public metrics and author.
+type QuoteWithAuthor struct {
+	Post   PublicPost
+	Author Author
+}
+
+// QuotesWithMetrics reads up to max quote posts of a post with their public
+// metrics and authors, 100 per page. more is true when X has more quotes
+// than were read.
+func (c *Client) QuotesWithMetrics(ctx context.Context, postID string, max int) (out []QuoteWithAuthor, more bool, err error) {
+	token := ""
+	for len(out) < max {
+		q := url.Values{
+			"max_results":  {pageSize(max - len(out))},
+			"tweet.fields": {"created_at,public_metrics,author_id"},
+			"expansions":   {"author_id"},
+			"user.fields":  {"public_metrics,username,name"},
+		}
+		if token != "" {
+			q.Set("pagination_token", token)
+		}
+		var r struct {
+			Data     []pubTweet `json:"data"`
+			Includes struct {
+				Users []pubUser `json:"users"`
+			} `json:"includes"`
+			Meta struct {
+				NextToken string `json:"next_token"`
+			} `json:"meta"`
+		}
+		if err := c.get(ctx, "/tweets/"+url.PathEscape(postID)+"/quote_tweets", q, &r); err != nil {
+			return out, false, err
+		}
+		if c.Cost != nil {
+			c.Cost.addPosts(len(r.Data))
+			c.Cost.addUsers(len(r.Includes.Users))
+		}
+		users := map[string]pubUser{}
+		for _, u := range r.Includes.Users {
+			users[u.ID] = u
+		}
+		for _, t := range r.Data {
+			if len(out) >= max {
+				return out, true, nil
+			}
+			m, u := t.PublicMetrics, users[t.AuthorID]
+			out = append(out, QuoteWithAuthor{
+				Post: PublicPost{ID: t.ID, Text: t.Text, CreatedAt: t.CreatedAt, AuthorID: t.AuthorID, Impressions: m.Impressions,
+					Likes: m.Likes, Reposts: m.Reposts, Replies: m.Replies, Quotes: m.Quotes, Bookmarks: m.Bookmarks},
+				Author: Author{ID: u.ID, Username: u.Username, Name: u.Name, Followers: u.PublicMetrics.Followers},
+			})
+		}
+		if r.Meta.NextToken == "" || len(r.Data) == 0 {
+			return out, false, nil
+		}
+		token = r.Meta.NextToken
+	}
+	return out, token != "", nil
+}

@@ -7,8 +7,11 @@
 //
 //	Starter  $1.60/mo   ($7  -> ~$5.01 net, 68% margin)
 //	Creator  $5.72/mo   ($15 -> 49% margin, yearly $150 -> 41%)
-//	Pro      $13.59/mo  ($29 -> 38% margin, yearly $290 -> 27%; incl. 5 campaign posts)
-//	Agency   $28.48/mo  ($99 -> 63% margin, yearly $990 -> 55%; 5 accounts + 20 campaign posts)
+//
+// Creators pay a fixed price: Starter (report + what worked / what to avoid)
+// or Creator (+ 14 ready-to-post posts a week, 2 a day). Agencies don't
+// subscribe: they buy credits and pay per use (see Credit* below), which keeps
+// every action at 69%+ worst-case margin even on the cheapest credit.
 //
 // A campaign post costs at most about $0.32 (campaign.ReadsPerPost = 56 post
 // reads, one user read, comment labelling). python3 tools/margin.py has the math.
@@ -31,7 +34,7 @@ type Limits struct {
 	ReplyCap       int // max replies analysed per report
 	MaxPostReads   int // hard stop on billable (unique) X post reads per report: caps + 10 slack for thread parts
 	NicheTrends    bool
-	Ideas          int
+	Ideas          int  // ready-to-post posts in each report (0 = none)
 	Competitors    int  // accounts compared in each weekly report
 	MidWeekCheck   bool // Tuesday check on the week so far
 	HistoryMonths  int  // 0 = unlimited
@@ -42,24 +45,43 @@ type Limits struct {
 	// calendar month (UTC). Each post costs at most campaign.ReadsPerPost reads.
 	CampaignPosts int
 	WhiteLabel    bool // own name, logo and colour on client-facing reports
+	// PayPerUse: no subscription; weekly reports are paid with credits.
+	PayPerUse bool
+}
+
+// What each pay-per-use action costs in credits. Worst-case X + AI cost per
+// action is kept under $0.55 per credit; at the cheapest credit ($1.75 net
+// after tax and fees on the 200-pack) that's a 69%+ margin.
+const (
+	CreditsWeeklyReport = 2   // one account's weekly report incl. its 14 ready posts (~$1.08 worst)
+	CreditsLaunch       = 3   // launch report, up to LaunchBaseQuotes quotes (~$1.56 worst)
+	LaunchBaseQuotes    = 100 // quotes included in a launch report
+	LaunchQuotesPerCred = 25  // each extra credit reads this many more quotes (~$0.38 worst)
+	LaunchMaxQuotes     = 500
+	CreditsCampaignPost = 1 // one creator post in a campaign report (~$0.32 worst)
+)
+
+// LaunchCredits is the credit cost of a launch report reading up to quotes quotes.
+func LaunchCredits(quotes int) int {
+	if quotes <= LaunchBaseQuotes {
+		return CreditsLaunch
+	}
+	extra := quotes - LaunchBaseQuotes
+	return CreditsLaunch + (extra+LaunchQuotesPerCred-1)/LaunchQuotesPerCred
 }
 
 var All = map[string]Limits{
 	"free": {Name: "Free", WeeklyReports: false, OriginalCap: 30, ReplyCap: 30, MaxPostReads: 70,
-		Ideas: 3, HistoryMonths: 1},
+		Ideas: 0, HistoryMonths: 1},
 	"starter": {Name: "Starter", WeeklyReports: true, OriginalCap: 30, ReplyCap: 30, MaxPostReads: 70,
-		Ideas: 5, HistoryMonths: 3, WeekOverWeek: true},
+		Ideas: 0, HistoryMonths: 3, WeekOverWeek: true},
 	"creator": {Name: "Creator", WeeklyReports: true, OriginalCap: 50, ReplyCap: 150, MaxPostReads: 210,
-		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true},
-	"pro": {Name: "Pro", WeeklyReports: true, OriginalCap: 80, ReplyCap: 300, MaxPostReads: 390,
-		NicheTrends: true, Ideas: 5, Competitors: 3, MidWeekCheck: true, HistoryMonths: 0,
-		WeekOverWeek: true, FullReplyStats: true, CampaignPosts: 5},
-	// Agency: one bill, up to 5 X accounts (your own + 4 clients), each with a
-	// weekly report. Per-account caps sit a little below Creator so 5 maxed-out
-	// accounts still leave a healthy margin.
+		NicheTrends: true, Ideas: 14, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true},
+	// Agency: pay as you go. No subscription; every weekly report (per
+	// account), launch report and campaign post is paid with credits.
 	"agency": {Name: "Agency", WeeklyReports: true, OriginalCap: 40, ReplyCap: 100, MaxPostReads: 150,
-		NicheTrends: true, Ideas: 5, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 5,
-		CampaignPosts: 20, WhiteLabel: true},
+		NicheTrends: true, Ideas: 14, HistoryMonths: 12, WeekOverWeek: true, FullReplyStats: true, Accounts: 25,
+		WhiteLabel: true, PayPerUse: true},
 }
 
 // CompetitorPostCap is how many of each competitor's posts one report reads.
@@ -102,27 +124,21 @@ func ForAccount(u model.User, owner *model.User, now time.Time) string {
 }
 
 // Order lists the individual paid plans for pricing pages (Agency is shown separately).
-var Order = []string{"starter", "creator", "pro"}
+var Order = []string{"starter", "creator"}
 
 // Paid lists every plan that can be bought.
-var Paid = []string{"starter", "creator", "pro", "agency"}
+var Paid = []string{"starter", "creator"}
 
 // PriceUSD is the monthly / yearly price shown on the site. Keep in sync with
 // the Dodo products and docs/pricing.md.
 var PriceUSD = map[string][2]int{
 	"starter": {7, 70},
 	"creator": {15, 150},
-	"pro":     {29, 290},
-	"agency":  {99, 990},
 }
 
-// Pack is a one-time credit pack: 1 credit = 1 creator post in a campaign
-// report, on any plan. Credits last 12 months (see internal/credits).
-//
-// Worst case per credit: campaign.ReadsPerPost (56) post reads = $0.28, plus
-// one user read and a share of comment labelling, about $0.32. After payment
-// fees and 20% sales tax (worst case), each pack keeps a margin of 80% or more
-// (python3 tools/margin.py). Keep prices in sync with the Dodo products.
+// Pack is a one-time credit pack. Credits pay for agency weekly reports,
+// launch reports and campaign posts (see Credits* above) and last 12 months
+// (see internal/credits). Keep prices in sync with the Dodo products.
 type Pack struct {
 	Key      string // used in forms and Dodo metadata, e.g. "credits50"
 	Credits  int
@@ -130,6 +146,7 @@ type Pack struct {
 }
 
 var Packs = []Pack{
+	{Key: "credits5", Credits: 5, PriceUSD: 19},
 	{Key: "credits10", Credits: 10, PriceUSD: 39},
 	{Key: "credits50", Credits: 50, PriceUSD: 149},
 	{Key: "credits200", Credits: 200, PriceUSD: 449},

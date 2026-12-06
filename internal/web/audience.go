@@ -53,11 +53,10 @@ var creatorsTmpl = template.Must(template.New("creators").Parse(pageHead + audie
   <div class="feat"><div class="ic">` + icStar + `</div><h3>Why your best posts worked</h3><p>Format, length, timing and topic, so you can repeat it on purpose.</p></div>
   <div class="feat"><div class="ic">` + icCheck + `</div><h3>Do and don't</h3><p>Plain advice tied to your own numbers, like which reply habits get no reach at all.</p></div>
   <div class="feat"><div class="ic">` + icVoice + `</div><h3>Tone check</h3><p>Whether your posts sound like you, or like generic AI filler people scroll past.</p></div>
-  <div class="feat"><div class="ic">` + icBulb + `</div><h3>What to post next</h3><p>Post ideas built on what worked for you, plus what's working in your niche on higher plans.</p></div>
+  <div class="feat"><div class="ic">` + icBulb + `</div><h3>Posts ready to go</h3><p>On Creator: 5 posts a week written in your voice from what worked for you, aimed at nearby topics. Tap once to post on X.</p></div>
 </div>
 <div class="band"><div><h2>Your first report is free.</h2><p>Sign in, and we analyse your last 7 days. Read-only: we never post anything for you.</p></div>
 <a class="btn" href="/auth/x/login">Get my free report</a></div>
-<p class="sub">Comparing yourself with competitors, or want a Tuesday check on your week so far? See the <a href="/#pricing">Pro plan</a>.</p>
 </main>` + layoutBottom))
 
 var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceCSS + `
@@ -79,7 +78,7 @@ var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceC
   <div class="feat"><div class="ic">` + icCheck + `</div><h3>Your brand on it</h3><p>On Agency, reports carry your logo and colours, so you can send them to clients as your own.</p></div>
   <div class="feat"><div class="ic">` + icChart + `</div><h3>Numbers you can trust</h3><p>Every number comes from X and is counted by us. AI only reads the comments; it never makes up a figure.</p></div>
 </div>
-<div class="band"><div><h2>Pay per post, or get posts every month.</h2><p>No subscription needed: credits from {{.PerCredit}} a post, valid 12 months. Or Pro with {{.ProPosts}} creator posts a month, or Agency with {{.AgencyPosts}} a month, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
+<div class="band"><div><h2>Pay per post, or get posts every month.</h2><p>No subscription needed: credits from {{.PerCredit}} a post, valid 12 months. Or Agency: {{.AgencyPosts}} creator posts a month, launch reports that measure every quote of your launch post, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
 <a class="btn" href="/#pricing">See pricing</a></div>
 <p class="sub">Views, likes, replies, reposts, quotes and saves are public on X, so creators don't need to connect anything. Link clicks and sales aren't public, so they're not in the report. Replies can only be read for posts from the last 7 days.</p>
 </main>` + layoutBottom))
@@ -92,7 +91,7 @@ func (s *Server) creators(w http.ResponseWriter, r *http.Request) {
 func (s *Server) brands(w http.ResponseWriter, r *http.Request) {
 	brandsTmpl.Execute(w, struct {
 		pageData
-		ProPosts, AgencyPosts int
-		PerCredit             string
-	}{s.data(r), plans.Get("pro").CampaignPosts, plans.Get("agency").CampaignPosts, plans.Packs[len(plans.Packs)-1].PerCredit()})
+		AgencyPosts int
+		PerCredit   string
+	}{s.data(r), plans.Get("agency").CampaignPosts, plans.Packs[len(plans.Packs)-1].PerCredit()})
 }

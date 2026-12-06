@@ -80,8 +80,8 @@ var campaignsTmpl = template.Must(template.New("campaigns").Parse(layoutTop + `
 {{else}}
 {{if not .CanRun}}
 <div class="card" style="margin:16px 0"><h3>Pay per post, or get posts every month</h3>
-<p class="sub">Buy credits to make a campaign report on any plan: one credit covers one creator post, and credits last 12 months. Or get {{.ProPosts}} posts a month with Pro, or {{.AgencyPosts}} with Agency plus your own logo on reports.</p>
-<p><a class="btn ghost" href="/app?upgrade=agency">See Agency</a> <a class="btn ghost" href="/app?upgrade=pro">See Pro</a></p></div>
+<p class="sub">Buy credits to make a campaign report on any plan: one credit covers one creator post, and credits last 12 months. Or get {{.AgencyPosts}} posts a month with Agency, plus launch reports and your own logo on reports.</p>
+<p><a class="btn ghost" href="/app?upgrade=agency">See Agency</a> </p></div>
 {{else}}
 <div class="card" style="margin:16px 0"><h3>New campaign report</h3>
 <p class="sub">{{if .Limit}}{{.Used}} of {{.Limit}} plan posts used this month (resets on the 1st).{{end}}{{if .Balance}} {{.Balance}} credits left{{with .Expiry}}, {{.}}{{end}}.{{end}}</p>
@@ -158,16 +158,16 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 	b := s.budget(u, time.Now())
 	view := struct {
 		pageData
-		Limit, Used, Left, Balance, MaxPosts, ProPosts, AgencyPosts int
-		Expiry                                                      string
-		Managed, CanRun                                             bool
-		Campaigns                                                   []campaignRow
-		WhiteLabel                                                  bool
-		Color                                                       string
+		Limit, Used, Left, Balance, MaxPosts, AgencyPosts int
+		Expiry                                            string
+		Managed, CanRun                                   bool
+		Campaigns                                         []campaignRow
+		WhiteLabel                                        bool
+		Color                                             string
 	}{pageData: s.data(r), Limit: b.Limit, Used: b.Used, Left: b.Left(), Balance: b.Balance, Expiry: b.Expiry,
 		MaxPosts: campaign.MaxPosts, Managed: u.OwnerID != "", CanRun: u.OwnerID == "" && (b.Limit > 0 || b.Balance > 0),
-		ProPosts: plans.Get("pro").CampaignPosts, AgencyPosts: plans.Get("agency").CampaignPosts,
-		WhiteLabel: lim.WhiteLabel, Color: "#1D9BF0"}
+		AgencyPosts: plans.Get("agency").CampaignPosts,
+		WhiteLabel:  lim.WhiteLabel, Color: "#1D9BF0"}
 	if u.Brand != nil {
 		if c := campaign.SafeColor(u.Brand.Color); c != "" {
 			view.Color = strings.ToLower(c)

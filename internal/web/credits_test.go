@@ -12,6 +12,7 @@ import (
 	"amplifly/internal/campaign"
 	"amplifly/internal/credits"
 	"amplifly/internal/model"
+	"amplifly/internal/plans"
 	"amplifly/internal/store"
 )
 
@@ -129,7 +130,9 @@ func TestCampaignWithCredits(t *testing.T) {
 
 	// Pro: 5 plan posts first, then credits. 6 posts = 5 plan + 1 credit.
 	u, _, _ := s.Store.GetUser("42")
-	u.Plan = "pro"
+	plans.All["test5"] = plans.Limits{Name: "Test5", WeeklyReports: true, CampaignPosts: 5}
+	defer delete(plans.All, "test5")
+	u.Plan = "test5"
 	s.Store.UpsertUser(u)
 	var six []string
 	for i := 0; i < 6; i++ {
@@ -182,7 +185,7 @@ func TestPricingShowsPacks(t *testing.T) {
 	defer done()
 	withPacks(s)
 	_, body := getPage(t, app.URL+"/")
-	if !strings.Contains(body, "Pay per post") || !strings.Contains(body, "$2.98 a post") || !strings.Contains(body, "Sign in to buy") {
+	if !strings.Contains(body, "Pay as you go") || !strings.Contains(body, "$2.98 a credit") || !strings.Contains(body, "Sign in to buy") {
 		t.Fatal("pricing page has no credit packs")
 	}
 }

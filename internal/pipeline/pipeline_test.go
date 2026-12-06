@@ -18,6 +18,7 @@ import (
 	"amplifly/internal/grok"
 	"amplifly/internal/insights"
 	"amplifly/internal/model"
+	"amplifly/internal/plans"
 	"amplifly/internal/report"
 	"amplifly/internal/stats"
 	"amplifly/internal/store"
@@ -218,6 +219,13 @@ func TestRunEndToEnd(t *testing.T) {
 	}
 }
 
+// testpro keeps the competitor and mid-week features covered while no plan
+// on sale includes them.
+func init() {
+	plans.All["testpro"] = plans.Limits{Name: "TestPro", WeeklyReports: true, OriginalCap: 80, ReplyCap: 300, MaxPostReads: 390,
+		NicheTrends: true, Ideas: 5, Competitors: 3, MidWeekCheck: true, WeekOverWeek: true, FullReplyStats: true}
+}
+
 func TestCompetitors(t *testing.T) {
 	loc := time.UTC
 	w := window.Weekly(time.Date(2026, 11, 27, 9, 0, 0, 0, loc), loc)
@@ -258,7 +266,7 @@ func TestCompetitors(t *testing.T) {
 	box, _ := crypto.NewBox(make([]byte, 32))
 	st, _ := store.NewFileStore(t.TempDir())
 	acc, _ := box.Seal("access-1")
-	st.UpsertUser(model.User{ID: selfID, Username: "tester", Timezone: "UTC", Plan: "pro", AccessTokenEnc: acc,
+	st.UpsertUser(model.User{ID: selfID, Username: "tester", Timezone: "UTC", Plan: "testpro", AccessTokenEnc: acc,
 		TokenExpiry: time.Now().Add(time.Hour), Competitors: []string{"rival", "ghost", "third", "fourth"}})
 	r := &Runner{Cfg: config.Config{XPostReadUSD: 0.005, XUserReadUSD: 0.01}, Store: st, Box: box, OAuth: &xapi.OAuth{},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Writer: &insights.Writer{}}
@@ -336,7 +344,7 @@ func TestRunMidweek(t *testing.T) {
 		t.Fatal("Creator plan got a midweek check")
 	}
 	u, _, _ := st.GetUser(selfID)
-	u.Plan = "pro"
+	u.Plan = "testpro"
 	st.UpsertUser(u)
 	rep, err := r.RunMidweek(context.Background(), selfID, w)
 	if err != nil {

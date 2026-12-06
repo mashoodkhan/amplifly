@@ -72,8 +72,8 @@ func setup(t *testing.T) (*Server, *httptest.Server, *fakeDodo, func()) {
 
 	cfg := config.Config{BaseURL: "http://app.test", SessionSecret: "s", SupportEmail: "help@app.test", XClientID: "cid",
 		ProductName: "Test", DodoWebhookSecret: whsec, DodoAPIKey: "dodo_test_x",
-		DodoProducts:   map[string]string{"pdt_c_m": "creator", "pdt_p_m": "pro"},
-		DodoProductFor: map[string]string{"creator:month": "pdt_c_m", "pro:month": "pdt_p_m"}}
+		DodoProducts:   map[string]string{"pdt_c_m": "creator", "pdt_p_m": "agency"},
+		DodoProductFor: map[string]string{"creator:month": "pdt_c_m", "agency:month": "pdt_p_m"}}
 	bc := billing.New("dodo_test_x", "test_mode")
 	bc.BaseURL = ds.URL
 	s := &Server{Cfg: cfg, Store: st, Box: box, OAuth: &xapi.OAuth{ClientID: "cid"}, Billing: bc,
@@ -164,12 +164,12 @@ func TestWebhookLifecycle(t *testing.T) {
 	}
 	// upgrade
 	postWebhook(t, app, "m2", subEvent("subscription.plan_changed", "active", "pdt_p_m", now.Add(time.Minute)))
-	if p, _ := plan(); p != "pro" {
+	if p, _ := plan(); p != "agency" {
 		t.Fatalf("after upgrade: %s", p)
 	}
 	// an older event arriving late must not downgrade
 	postWebhook(t, app, "m0", subEvent("subscription.on_hold", "on_hold", "pdt_c_m", now.Add(-time.Hour)))
-	if p, _ := plan(); p != "pro" {
+	if p, _ := plan(); p != "agency" {
 		t.Fatalf("out-of-order event changed plan to %s", p)
 	}
 	// payment fails -> on hold -> free

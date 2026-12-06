@@ -15,9 +15,16 @@ type PlanRow struct {
 	Day, Time      string // "Tue", "8 AM–12 PM"; empty if there's no timing data yet
 	Format, Topic  string
 	Hook, Why      string
+	Post           string // the full ready-to-post text
 	FromText       string // the winning post this idea borrows its pattern from
 	FromURL        string
 	FromImpression int64
+}
+
+// DayPlan is one day's ready-to-post posts.
+type DayPlan struct {
+	Day   string
+	Posts []PlanRow
 }
 
 // dash is everything the dashboard layout adds on top of the stats.
@@ -26,6 +33,7 @@ type dash struct {
 	HeatMax   int64
 	BestCell  string // "Tue 8 PM–12 AM"
 	Plan      []PlanRow
+	Days      []DayPlan // Plan grouped by day, for the posts tab
 	Topics    []insights.TopicStat
 	TopicMax  int64
 	FormatMax int64
@@ -85,46 +93,64 @@ func buildDash(r *Report) dash {
 	if len(slots) > 0 {
 		d.BestCell = s.Heat[slots[0].row].Day + " " + stats.BlockLabel(slots[0].block)
 	}
-	var picked []slot
-	usedDay := map[int]bool{}
-	for _, sl := range slots {
-		if !usedDay[sl.row] {
-			usedDay[sl.row] = true
-			picked = append(picked, sl)
+	// Two posts a day: the two 4-hour blocks where posts did best overall
+	// (weighted by how many posts were there), 8 AM and 8 PM blocks if unknown.
+	var blockSum [6]int64
+	var blockN [6]int
+	for _, row := range s.Heat {
+		for bl, c := range row.Cells {
+			blockSum[bl] += c.AvgImpressions * int64(c.Count)
+			blockN[bl] += c.Count
 		}
 	}
-	// If there are fewer good days than ideas, reuse the best slots.
-	for i := 0; len(picked) > 0 && len(picked) < len(r.Insights.Ideas); i++ {
-		picked = append(picked, picked[i%len(picked)])
+	var blocks []int
+	for bl := 0; bl < 6; bl++ {
+		if blockN[bl] > 0 {
+			blocks = append(blocks, bl)
+		}
+	}
+	sort.SliceStable(blocks, func(i, j int) bool {
+		return blockSum[blocks[i]]/int64(blockN[blocks[i]]) > blockSum[blocks[j]]/int64(blockN[blocks[j]])
+	})
+	for _, def := range []int{2, 5, 3} {
+		if len(blocks) >= 2 {
+			break
+		}
+		if !containsInt(blocks, def) {
+			blocks = append(blocks, def)
+		}
+	}
+	blocks = blocks[:2]
+	sort.Ints(blocks) // morning slot first
+	days := []string{}
+	for _, row := range s.Heat {
+		days = append(days, row.Day)
+	}
+	if len(days) < 7 {
+		days = []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
 	}
 
 	byID := map[string]stats.PostLite{}
 	for _, p := range s.Posts {
 		byID[p.ID] = p
 	}
-	type withOrder struct {
-		row   PlanRow
-		order int
-	}
-	var rows []withOrder
 	for i, idea := range r.Insights.Ideas {
-		if i >= 5 {
+		if i >= 14 {
 			break
 		}
-		pr := PlanRow{Format: idea.Format, Topic: idea.Topic, Hook: idea.Hook, Why: idea.Why}
+		pr := PlanRow{Format: idea.Format, Topic: idea.Topic, Hook: idea.Hook, Post: idea.Post, Why: idea.Why}
+		if pr.Post == "" {
+			pr.Post = idea.Hook
+		}
 		if p, ok := byID[idea.BasedOn]; ok {
 			pr.FromText, pr.FromURL, pr.FromImpression = p.Text, p.URL, p.Impressions
 		}
-		order := 100 + i
-		if i < len(picked) {
-			pr.Day, pr.Time = s.Heat[picked[i].row].Day, stats.BlockLabel(picked[i].block)
-			order = picked[i].row*10 + picked[i].block
+		pr.Day, pr.Time = days[(i/2)%len(days)], stats.BlockLabel(blocks[i%2])
+		d.Plan = append(d.Plan, pr)
+		if n := len(d.Days); n == 0 || d.Days[n-1].Day != pr.Day {
+			d.Days = append(d.Days, DayPlan{Day: pr.Day})
 		}
-		rows = append(rows, withOrder{pr, order})
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].order < rows[j].order })
-	for _, w := range rows {
-		d.Plan = append(d.Plan, w.row)
+		d.Days[len(d.Days)-1].Posts = append(d.Days[len(d.Days)-1].Posts, pr)
 	}
 	return d
 }
@@ -169,3 +195,12 @@ func heatLevel(c stats.HeatCell, top int64) int {
 }
 
 var shortBlocks = []string{"12a", "4a", "8a", "12p", "4p", "8p"}
+
+func containsInt(xs []int, v int) bool {
+	for _, x := range xs {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

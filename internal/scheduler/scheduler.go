@@ -8,11 +8,14 @@ package scheduler
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
+	"amplifly/internal/credits"
 	"amplifly/internal/model"
 	"amplifly/internal/pipeline"
 	"amplifly/internal/plans"
@@ -32,7 +35,11 @@ type Scheduler struct {
 
 	mu       sync.Mutex
 	attempts map[string]time.Time // user+window -> last failed attempt
+	warned   map[string]bool      // payer+window -> "out of credits" email sent
 }
+
+// errNoCredits means a pay-per-use report was skipped for lack of credits.
+var errNoCredits = errors.New("not enough credits")
 
 // Start runs until ctx is cancelled.
 func (s *Scheduler) Start(ctx context.Context) {
@@ -103,7 +110,11 @@ func (s *Scheduler) tick(ctx context.Context) {
 		}
 		done := func(key string) bool { return s.Store.HasWindow(u.ID, key) }
 		if w, due := window.DueForWeekly(now, loc, s.SendHour, done); due && s.shouldTry(u.ID, w, now) {
-			run(u, w, "weekly report", s.Runner.Run)
+			if lim.PayPerUse {
+				run(u, w, "weekly report", s.paidRun(u))
+			} else {
+				run(u, w, "weekly report", s.Runner.Run)
+			}
 		}
 		if !lim.MidWeekCheck {
 			continue
@@ -138,6 +149,65 @@ func (s *Scheduler) runSignup(ctx context.Context, userID string, _ model.Window
 		}
 	}
 	return rep, nil
+}
+
+// paidRun runs a pay-per-use weekly report: the paying account (the agency
+// owner, or the account itself) is charged plans.CreditsWeeklyReport credits
+// first, and gets them back if the report fails. With too few credits nothing
+// is read from X and the payer is emailed once for that week.
+func (s *Scheduler) paidRun(u model.User) func(context.Context, string, model.Window) (*report.Report, error) {
+	return func(ctx context.Context, userID string, w model.Window) (*report.Report, error) {
+		payer := u.ID
+		if u.OwnerID != "" {
+			payer = u.OwnerID
+		}
+		cs, ok := s.Store.(store.Credits)
+		if !ok {
+			return nil, errNoCredits
+		}
+		var used map[string]int
+		err := cs.UpdateCredits(payer, func(l *credits.Ledger) error {
+			var err error
+			used, err = l.Spend(plans.CreditsWeeklyReport, time.Now())
+			return err
+		})
+		if err != nil {
+			s.warnNoCredits(ctx, payer, w)
+			return nil, errNoCredits
+		}
+		rep, err := s.Runner.Run(ctx, userID, w)
+		if err != nil {
+			if rerr := cs.UpdateCredits(payer, func(l *credits.Ledger) error { l.Refund(used, time.Now()); return nil }); rerr != nil {
+				s.Log.Error("refund weekly report credits", "payer", payer, "err", rerr)
+			}
+			return nil, err
+		}
+		return rep, nil
+	}
+}
+
+func (s *Scheduler) warnNoCredits(ctx context.Context, payer string, w model.Window) {
+	s.mu.Lock()
+	if s.warned == nil {
+		s.warned = map[string]bool{}
+	}
+	key := payer + "|" + w.Key
+	already := s.warned[key]
+	s.warned[key] = true
+	s.mu.Unlock()
+	if already {
+		return
+	}
+	s.Log.Warn("weekly report paused: out of credits", "payer", payer, "window", w.Key)
+	p, ok, _ := s.Store.GetUser(payer)
+	if !ok || p.Email == "" || s.Runner == nil || s.Runner.Mailer == nil {
+		return
+	}
+	body := `<p>Your Amplifly credits have run out, so this week's client reports are paused.</p>
+<p>Each account's weekly report takes ` + fmt.Sprint(plans.CreditsWeeklyReport) + ` credits. Buy credits in your dashboard and the paused reports are made within the hour.</p>`
+	if err := s.Runner.Mailer.Send(ctx, p.Email, "Client reports paused: add credits", body); err != nil {
+		s.Log.Error("out of credits email", "err", err)
+	}
 }
 
 // shouldTry backs off for an hour after a failure so a broken token or an API
