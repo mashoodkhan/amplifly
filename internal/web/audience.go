@@ -17,7 +17,7 @@ const audienceCSS = `<style>
 .aud-tag{display:inline-block;font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:6px;padding:4px 10px}
 .aud-tag.soon{background:var(--sky)}
 .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:56px 0 24px}
-.feat{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:24px}
+.feat{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:24px;min-width:0;overflow-wrap:anywhere}
 .feat .ic{width:40px;height:40px;border-radius:10px;background:var(--tint);display:grid;place-items:center;margin-bottom:14px}
 .feat .ic svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .feat p{margin:0;color:var(--sub);font-size:16px}
@@ -29,7 +29,7 @@ const audienceCSS = `<style>
 .early{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:start;padding:56px 0 8px}
 .early form .btn{margin-top:16px;width:100%}
 @media(max-width:960px){.early{grid-template-columns:1fr;gap:16px}.feats{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr 1fr}}
-@media(max-width:600px){.feats,.flow{grid-template-columns:1fr}.aud-hero{padding:36px 0 44px}.band{padding:26px}.aud-hero .ctas .btn{flex:1}}
+@media(max-width:600px){.feats,.flow{grid-template-columns:minmax(0,1fr)}.aud-hero{padding:36px 0 44px}.band{padding:26px}.aud-hero .ctas .btn{flex:1}}
 </style>`
 
 const icChart = `<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>`

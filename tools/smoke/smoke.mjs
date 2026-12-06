@@ -46,9 +46,13 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['ph
 console.log('\nsecurity');
 const ctx = await browser.newContext();
 const req = ctx.request;
-for (const [method, path] of [['POST', '/admin/run'], ['POST', '/admin/plan'], ['GET', '/.env'], ['GET', '/r/doesnotexist'], ['GET', '/l/doesnotexist'], ['GET', '/c/doesnotexist']]) {
+for (const [method, path] of [['POST', '/admin/run'], ['POST', '/admin/plan'], ['GET', '/.env'], ['GET', '/r/doesnotexist'], ['GET', '/c/doesnotexist']]) {
   const r = await req.fetch(BASE + path, { method, maxRedirects: 0 });
   ok(r.status() === 404, `${method} ${path} is hidden (${r.status()})`);
+}
+for (const path of ['/l/doesnotexist', '/app/launches', '/app/algorithm']) {
+  const r = await req.get(BASE + path, { maxRedirects: 0 });
+  ok(r.status() >= 300 && r.status() < 400, `${path} needs sign-in (${r.status()})`);
 }
 const r = await req.get(BASE + '/app', { maxRedirects: 0 });
 ok(r.status() >= 300 && r.status() < 400, `/app needs sign-in (${r.status()})`);
