@@ -88,9 +88,9 @@ var dashTmpl = template.Must(template.New("dash").Parse(layoutTop + `
 {{if .AlgoFull}}{{with .AlgoLatest}}<p class="sub">{{index .Points 0}}</p>{{end}}<p><a class="btn ghost small" href="/app/algorithm">How X ranks posts, and every update</a></p>
 {{else}}<p class="sub">See how X decides who sees your posts. Creator and Agency get every rule, each update, and an email when X changes it.</p><p><a class="btn ghost small" href="/app/algorithm">How X ranks posts</a></p>{{end}}</div>
 
-{{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Launch and campaign reports</h3>
-<p class="sub">Launched something? Paste your launch post and see the views and engagement every quote brought. Paid creators to post? Paste their links and see who to book again. Paid with credits.</p>
-<p><a class="btn ghost small" href="/app/launches">Launch reports</a> <a class="btn ghost small" href="/app/campaigns">Campaign reports</a></p></div>{{end}}
+{{if not .ManagedBy}}<div class="card" style="margin:16px 0"><h3>Campaigns</h3>
+<p class="sub">Find the right creators for a launch, with real views and a fair price for each. After launch, measure every quote and every creator post, and see who to book again. Your first creator search is free; the rest use credits.</p>
+<p><a class="btn small" href="/app/finder">Find creators</a> <a class="btn ghost small" href="/app/launches">Launch reports</a> <a class="btn ghost small" href="/app/campaigns">Campaign reports</a></p></div>{{end}}
 
 {{if .Agency}}<div class="card" style="margin:16px 0"><h3>Client accounts <span class="sub" style="font-weight:400">({{len .Linked}} of {{.Slots}})</span></h3>
 {{if not .AgencyActive}}<div class="notice">Agency mode is off, so client reports are paused. Switch it on again under Plan and billing.</div>{{else if lt .Credits .WeeklyCost}}<div class="notice">You have {{.Credits}} credits. Each account's weekly report takes {{.WeeklyCost}}, so reports will pause until you <a href="/#credits">buy credits</a>.</div>{{end}}

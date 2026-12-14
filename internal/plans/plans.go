@@ -61,6 +61,7 @@ const (
 	LaunchBaseQuotes    = 100 // quotes included in a launch report
 	LaunchQuotesPerCred = 25  // each extra credit reads this many more quotes (~$0.38 worst)
 	LaunchMaxQuotes     = 500
+	CreditsFinder       = 1 // creator shortlist (~$0.02 of public data via Monid)
 	CreditsCampaignPost = 1 // one creator post in a campaign report (~$0.32 worst)
 )
 

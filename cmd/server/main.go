@@ -2,6 +2,8 @@
 package main
 
 import (
+	"amplifly/internal/finder"
+	"amplifly/internal/monid"
 	"context"
 	"errors"
 	"fmt"
@@ -99,6 +101,9 @@ func main() {
 	runner := &pipeline.Runner{Cfg: cfg, Store: st, OAuth: oauth, Box: box, Grok: g, Mailer: mailer, Log: log,
 		Writer: &insights.Writer{Grok: g, MaxRetries: cfg.GrokMaxRetries, Log: log}}
 	srv := &web.Server{Cfg: cfg, Store: st, OAuth: oauth, Box: box, Runner: runner, Log: log}
+	if cfg.MonidAPIKey != "" {
+		srv.Finder = finder.MonidSource{C: monid.New(cfg.MonidAPIKey)}
+	}
 	if mailer != nil {
 		srv.Mail = mailer // turns on email sign-in
 	}

@@ -32,7 +32,9 @@ type Config struct {
 	GrokMaxRetries int
 
 	ResendAPIKey string
-	EmailFrom    string
+	// MonidAPIKey reads other people's public X data (creator finder).
+	MonidAPIKey string
+	EmailFrom   string
 
 	DataDir       string // file store location
 	TokenKey      string // 32-byte key (hex or base64) for encrypting OAuth tokens
@@ -109,6 +111,7 @@ func Load() Config {
 		AIForFree:            env("AI_FOR_FREE", "false") == "true",
 		GrokMaxRetries:       envInt("GROK_MAX_RETRIES", 2),
 		ResendAPIKey:         os.Getenv("RESEND_API_KEY"),
+		MonidAPIKey:          os.Getenv("MONID_API_KEY"),
 		EmailFrom:            env("EMAIL_FROM", "reports@example.com"),
 		DataDir:              env("DATA_DIR", "./data"),
 		TokenKey:             os.Getenv("TOKEN_ENC_KEY"),

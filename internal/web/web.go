@@ -2,6 +2,7 @@
 package web
 
 import (
+	"amplifly/internal/finder"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -39,6 +40,8 @@ type Server struct {
 	Mail    Mailer          // nil when email isn't configured (no email sign-in)
 	// CampaignRun makes a campaign report; nil uses Runner.RunCampaign (tests set it).
 	CampaignRun func(ctx context.Context, id string) error
+	// Finder reads public X data for creator shortlists; nil turns it off.
+	Finder finder.Source
 	// LaunchRun makes a launch report; nil uses Runner.RunLaunch (tests set it).
 	LaunchRun func(ctx context.Context, id string) error
 	Log       *slog.Logger
@@ -110,6 +113,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/brand", s.sameOrigin(s.requireUser(s.saveBrand)))
 	mux.HandleFunc("GET /c/{id}", s.viewCampaign)
 	mux.HandleFunc("GET /app/algorithm", s.requireUser(s.algorithmPage))
+	mux.HandleFunc("GET /app/finder", s.requireUser(s.finderPage))
+	mux.HandleFunc("POST /app/finder", s.sameOrigin(s.requireUser(s.createShortlist)))
+	mux.HandleFunc("GET /f/{id}", s.requireUser(s.viewShortlist))
+	mux.HandleFunc("POST /f/{id}/delete", s.sameOrigin(s.requireUser(s.deleteShortlist)))
 	mux.HandleFunc("GET /app/launches", s.requireUser(s.launchesPage))
 	mux.HandleFunc("POST /app/launches", s.sameOrigin(s.requireUser(s.createLaunch)))
 	mux.HandleFunc("GET /l/{id}", s.requireUser(s.viewLaunch))

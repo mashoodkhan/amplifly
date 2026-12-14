@@ -1,0 +1,378 @@
+// Package finder builds a creator shortlist for a campaign: it searches X for
+// people posting about the brand's niche, reads each candidate's recent posts,
+// and ranks them by real reach, engagement, consistency and fit, with quality
+// flags and a fair price range. All numbers come from public X metrics and are
+// counted here in code; nothing is estimated by AI.
+package finder
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	StatusRunning = "running"
+	StatusDone    = "done"
+	StatusFailed  = "failed"
+
+	MaxKeywords     = 5
+	pagesPerKeyword = 2  // ~20 posts a page
+	MaxCandidates   = 30 // recent posts are read for this many
+	ShortlistSize   = 20
+
+	// Fair price per 1,000 median views, in USD. A starting assumption for
+	// sponsored X posts in tech niches; campaigns will tune it later.
+	CPMLow  = 6.0
+	CPMHigh = 15.0
+)
+
+// Request is what the agency asks for.
+type Request struct {
+	Keywords     []string `json:"keywords"`
+	MinFollowers int      `json:"min_followers"`
+	MaxFollowers int      `json:"max_followers"`
+	Lang         string   `json:"lang,omitempty"` // "en" or ""
+}
+
+// Shortlist is one finder run.
+type Shortlist struct {
+	ID        string    `json:"id"`
+	OwnerID   string    `json:"owner_id"`
+	Name      string    `json:"name"`
+	Request   Request   `json:"request"`
+	Status    string    `json:"status"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	DoneAt    time.Time `json:"done_at,omitempty"`
+	Creators  []Creator `json:"creators,omitempty"`
+	Seen      int       `json:"seen"`     // distinct accounts found in search
+	CostUSD   float64   `json:"cost_usd"` // data cost, for our own accounting
+	Credits   int       `json:"credits"`
+}
+
+// Creator is one ranked candidate.
+type Creator struct {
+	Handle          string   `json:"handle"`
+	Name            string   `json:"name"`
+	Avatar          string   `json:"avatar,omitempty"`
+	Bio             string   `json:"bio,omitempty"`
+	Followers       int64    `json:"followers"`
+	Verified        bool     `json:"verified,omitempty"`
+	NichePosts      int      `json:"niche_posts"`  // their posts that matched the search
+	NicheViews      int64    `json:"niche_views"`  // views on those posts
+	Posts           int      `json:"posts"`        // original posts in the sample
+	MedianViews     int64    `json:"median_views"` // per original post
+	EngRate         float64  `json:"eng_rate"`     // engagements / views, %
+	ReachPct        float64  `json:"reach_pct"`    // median views / followers, %
+	PerWeek         float64  `json:"per_week"`     // original posts a week
+	Sponsored       int      `json:"sponsored"`    // posts that look like ads
+	SponsoredMedian int64    `json:"sponsored_median,omitempty"`
+	Score           int      `json:"score"` // 0-100
+	PriceLow        int      `json:"price_low"`
+	PriceHigh       int      `json:"price_high"`
+	Flags           []string `json:"flags,omitempty"`
+	BestPost        string   `json:"best_post,omitempty"` // url
+	BestViews       int64    `json:"best_views,omitempty"`
+}
+
+// Post is one public post, as the data source returns it.
+type Post struct {
+	ID        string
+	URL       string
+	Text      string
+	Created   time.Time
+	Views     int64
+	Likes     int64
+	Reposts   int64
+	Replies   int64
+	Quotes    int64
+	Bookmarks int64
+	IsReply   bool
+	IsRepost  bool
+	IsPinned  bool
+	Author    Author
+}
+
+// Author is the posting account.
+type Author struct {
+	Handle    string
+	Name      string
+	Avatar    string
+	Bio       string
+	Followers int64
+	Following int64
+	Verified  bool
+	Created   time.Time
+}
+
+// Source is where posts come from (Monid in production, a fake in tests).
+type Source interface {
+	Search(ctx context.Context, query string, pages int) ([]Post, error)
+	UserPosts(ctx context.Context, handle string) ([]Post, error)
+}
+
+// Run fills the shortlist. It never returns more than ShortlistSize creators.
+func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator, int, error) {
+	if len(req.Keywords) == 0 {
+		return nil, 0, errors.New("add at least one keyword")
+	}
+	type cand struct {
+		a          Author
+		nichePosts int
+		nicheViews int64
+		nicheLikes int64
+	}
+	byHandle := map[string]*cand{}
+	var searchErr error
+	for _, kw := range req.Keywords {
+		q := Query(kw, req.Lang)
+		posts, err := src.Search(ctx, q, pagesPerKeyword)
+		if err != nil {
+			searchErr = err
+			if len(posts) == 0 {
+				continue
+			}
+		}
+		for _, p := range posts {
+			h := strings.ToLower(p.Author.Handle)
+			if h == "" || p.IsRepost {
+				continue
+			}
+			c := byHandle[h]
+			if c == nil {
+				c = &cand{a: p.Author}
+				byHandle[h] = c
+			}
+			c.nichePosts++
+			c.nicheViews += p.Views
+			c.nicheLikes += p.Likes
+		}
+	}
+	if len(byHandle) == 0 {
+		if searchErr != nil {
+			return nil, 0, fmt.Errorf("search failed: %w", searchErr)
+		}
+		return nil, 0, errors.New("no posts found for those keywords; try broader ones")
+	}
+	seen := len(byHandle)
+	var cands []*cand
+	for _, c := range byHandle {
+		if req.MinFollowers > 0 && c.a.Followers < int64(req.MinFollowers) {
+			continue
+		}
+		if req.MaxFollowers > 0 && c.a.Followers > int64(req.MaxFollowers) {
+			continue
+		}
+		cands = append(cands, c)
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].nichePosts != cands[j].nichePosts {
+			return cands[i].nichePosts > cands[j].nichePosts
+		}
+		return cands[i].nicheLikes+cands[i].nicheViews > cands[j].nicheLikes+cands[j].nicheViews
+	})
+	if len(cands) > MaxCandidates {
+		cands = cands[:MaxCandidates]
+	}
+	var out []Creator
+	for _, c := range cands {
+		if ctx.Err() != nil {
+			return nil, seen, ctx.Err()
+		}
+		posts, err := src.UserPosts(ctx, c.a.Handle)
+		if err != nil || len(posts) == 0 {
+			continue // skip one unreadable account, keep going
+		}
+		cr := Score(c.a, posts, now)
+		cr.NichePosts, cr.NicheViews = c.nichePosts, c.nicheViews
+		if cr.Posts < 3 {
+			continue // too little to judge
+		}
+		cr.Score = scoreOf(cr)
+		out = append(out, cr)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	if len(out) > ShortlistSize {
+		out = out[:ShortlistSize]
+	}
+	if len(out) == 0 {
+		return nil, seen, errors.New("no creator in that follower range had enough recent posts to judge")
+	}
+	return out, seen, nil
+}
+
+// Query builds an X advanced search for one keyword: popular original posts.
+func Query(kw, lang string) string {
+	kw = strings.TrimSpace(kw)
+	if strings.Contains(kw, " ") && !strings.Contains(kw, `"`) && !strings.Contains(strings.ToUpper(kw), " OR ") {
+		kw = `"` + kw + `"`
+	}
+	q := kw + " -filter:replies -filter:retweets min_faves:10"
+	if lang != "" {
+		q += " lang:" + lang
+	}
+	return q
+}
+
+var adWords = []string{"#ad", "#sponsored", "sponsored", "#partner", "paid partnership", "#promo", "in partnership with"}
+
+func isAd(text string) bool {
+	t := strings.ToLower(text)
+	for _, w := range adWords {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// Score measures one account from its recent posts (replies and reposts
+// are left out: only original posts show what a sponsored post would get).
+func Score(a Author, posts []Post, now time.Time) Creator {
+	c := Creator{Handle: a.Handle, Name: a.Name, Avatar: a.Avatar, Bio: a.Bio, Followers: a.Followers, Verified: a.Verified}
+	var views, adViews []int64
+	var eng, viewSum int64
+	var first, last time.Time
+	for _, p := range posts {
+		if p.IsReply || p.IsRepost || p.IsPinned {
+			continue // a pinned post can be months old and skew the numbers
+		}
+		if c.Name == "" && p.Author.Name != "" {
+			c.Name, c.Avatar = p.Author.Name, p.Author.Avatar
+		}
+		views = append(views, p.Views)
+		viewSum += p.Views
+		eng += p.Likes + p.Reposts + p.Replies + p.Quotes + p.Bookmarks
+		if p.Views > c.BestViews {
+			c.BestViews, c.BestPost = p.Views, p.URL
+		}
+		if isAd(p.Text) {
+			c.Sponsored++
+			adViews = append(adViews, p.Views)
+		}
+		if first.IsZero() || p.Created.Before(first) {
+			first = p.Created
+		}
+		if p.Created.After(last) {
+			last = p.Created
+		}
+	}
+	c.Posts = len(views)
+	if c.Posts == 0 {
+		return c
+	}
+	c.MedianViews = median(views)
+	if viewSum > 0 {
+		c.EngRate = round1(float64(eng) / float64(viewSum) * 100)
+	}
+	if a.Followers > 0 {
+		c.ReachPct = round1(float64(c.MedianViews) / float64(a.Followers) * 100)
+	}
+	span := now.Sub(first)
+	if !last.IsZero() && span < 7*24*time.Hour {
+		span = 7 * 24 * time.Hour
+	}
+	if span > 0 {
+		c.PerWeek = round1(float64(c.Posts) / (span.Hours() / (24 * 7)))
+	}
+	if len(adViews) > 0 {
+		c.SponsoredMedian = median(adViews)
+	}
+	c.PriceLow = roundPrice(float64(c.MedianViews) / 1000 * CPMLow)
+	c.PriceHigh = roundPrice(float64(c.MedianViews) / 1000 * CPMHigh)
+	c.Flags = flags(a, c, now)
+	return c
+}
+
+func flags(a Author, c Creator, now time.Time) []string {
+	var f []string
+	if a.Followers >= 5000 && c.ReachPct < 1 {
+		f = append(f, "Low reach for their size: posts reach under 1% of followers (bought or inactive followers?)")
+	}
+	if c.MedianViews >= 1000 && c.EngRate < 0.3 {
+		f = append(f, "Very low engagement for their views")
+	}
+	if c.EngRate > 15 {
+		f = append(f, "Unusually high engagement: check for engagement groups")
+	}
+	if !a.Created.IsZero() && now.Sub(a.Created) < 180*24*time.Hour {
+		f = append(f, "Account is under 6 months old")
+	}
+	if a.Following > 0 && a.Followers > 0 && float64(a.Following) > float64(a.Followers)*1.5 && a.Followers > 2000 {
+		f = append(f, "Follows far more accounts than follow them (follow-back growth)")
+	}
+	if c.PerWeek < 1 {
+		f = append(f, "Posts less than once a week")
+	}
+	if c.Sponsored > 0 && c.SponsoredMedian > 0 && c.MedianViews > 0 && float64(c.SponsoredMedian) < float64(c.MedianViews)*0.5 {
+		f = append(f, "Their sponsored posts got under half their usual views")
+	}
+	return f
+}
+
+// scoreOf weighs reach, engagement, consistency and niche fit (0-100), minus
+// quality flags.
+func scoreOf(c Creator) int {
+	reach := math.Min(1, math.Log10(float64(c.MedianViews)+1)/5) // 100k median views = full
+	engage := math.Min(1, c.EngRate/4)                           // 4%+ = full
+	steady := math.Min(1, c.PerWeek/5)                           // 5 posts a week = full
+	fit := math.Min(1, float64(c.NichePosts)/3)                  // 3 matching posts = full
+	s := 45*reach + 20*engage + 15*steady + 20*fit
+	s -= 8 * float64(len(c.Flags))
+	return int(math.Max(0, math.Min(100, math.Round(s))))
+}
+
+func median(v []int64) int64 {
+	s := append([]int64(nil), v...)
+	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
+	n := len(s)
+	if n == 0 {
+		return 0
+	}
+	if n%2 == 1 {
+		return s[n/2]
+	}
+	return (s[n/2-1] + s[n/2]) / 2
+}
+
+func round1(f float64) float64 { return math.Round(f*10) / 10 }
+
+// roundPrice rounds to a sensible quote: $5 steps under $100, $10 under $1k,
+// $50 above.
+func roundPrice(f float64) int {
+	step := 5.0
+	switch {
+	case f >= 1000:
+		step = 50
+	case f >= 100:
+		step = 10
+	}
+	p := int(math.Round(f/step) * step)
+	if p < 5 {
+		p = 5
+	}
+	return p
+}
+
+// ParseKeywords reads up to MaxKeywords comma- or line-separated keywords.
+func ParseKeywords(s string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, k := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '\n' }) {
+		k = strings.TrimSpace(k)
+		if len(k) < 2 || len(k) > 60 || seen[strings.ToLower(k)] {
+			continue
+		}
+		seen[strings.ToLower(k)] = true
+		out = append(out, k)
+		if len(out) == MaxKeywords {
+			break
+		}
+	}
+	return out
+}

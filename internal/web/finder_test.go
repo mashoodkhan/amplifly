@@ -1,0 +1,83 @@
+package web
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"amplifly/internal/finder"
+)
+
+type fakeFinder struct{}
+
+func (fakeFinder) Search(_ context.Context, q string, _ int) ([]finder.Post, error) {
+	return []finder.Post{{ID: "1", Views: 5000, Author: finder.Author{Handle: "devguy", Name: "Dev Guy", Followers: 20000}}}, nil
+}
+func (fakeFinder) UserPosts(_ context.Context, h string) ([]finder.Post, error) {
+	var out []finder.Post
+	for i := 0; i < 5; i++ {
+		out = append(out, finder.Post{ID: string(rune('a' + i)), URL: "https://x.com/devguy/status/1", Views: 8000, Likes: 200,
+			Created: time.Now().Add(-time.Duration(i) * 24 * time.Hour), Author: finder.Author{Handle: h, Followers: 20000}})
+	}
+	return out, nil
+}
+
+func TestFinderFreeThenCreditsAndOwnerOnly(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.Finder = fakeFinder{}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	post := func() *http.Response {
+		req, _ := http.NewRequest(http.MethodPost, app.URL+"/app/finder", strings.NewReader(url.Values{"keywords": {"ai agents"}, "min": {"1000"}, "max": {"100000"}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", "http://app.test")
+		req.AddCookie(testSession(s, "42"))
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	resp := post()
+	loc := resp.Header.Get("Location")
+	if resp.StatusCode != http.StatusSeeOther || !strings.HasPrefix(loc, "/f/") {
+		t.Fatalf("first (free) shortlist: %d %s", resp.StatusCode, loc)
+	}
+	var body string
+	for i := 0; i < 50; i++ {
+		req, _ := http.NewRequest(http.MethodGet, app.URL+loc, nil)
+		req.AddCookie(testSession(s, "42"))
+		r, _ := c.Do(req)
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		if strings.Contains(body, "@devguy") {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(body, "@devguy") || !strings.Contains(body, "$50–120") {
+		t.Fatalf("shortlist page missing creator or price")
+	}
+	// Second one needs a credit; user has none.
+	if resp := post(); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("second shortlist without credits: %d", resp.StatusCode)
+	}
+	// Someone else can't see it.
+	other, _, _ := s.Store.GetUser("42")
+	other.ID, other.Username = "77", "other"
+	s.Store.UpsertUser(other)
+	req, _ := http.NewRequest(http.MethodGet, app.URL+loc, nil)
+	req.AddCookie(testSession(s, "77"))
+	if r, _ := c.Do(req); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("other user saw shortlist: %d", r.StatusCode)
+	}
+	req, _ = http.NewRequest(http.MethodGet, app.URL+loc+".csv", nil)
+	req.AddCookie(testSession(s, "42"))
+	if r, _ := c.Do(req); r.Header.Get("Content-Type") != "text/csv; charset=utf-8" {
+		t.Fatal("csv")
+	}
+}

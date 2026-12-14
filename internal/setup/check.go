@@ -74,6 +74,43 @@ func (c *Checker) Run(ctx context.Context) {
 	c.ai(ctx)
 	c.email(ctx)
 	c.dodo(ctx)
+	c.monid(ctx)
+}
+
+// monid checks the key used for creator search (public X data).
+func (c *Checker) monid(ctx context.Context) {
+	const a = "Creator search (Monid)"
+	key := c.Cfg.MonidAPIKey
+	if key == "" {
+		c.add(Warn, a, "MONID_API_KEY not set: creator search is switched off", "monid.ai → API keys → Create, then ./deploy/configure.sh → 7")
+		return
+	}
+	var out map[string]any
+	status, body, err := c.get(ctx, "https://api.monid.ai/v1/wallet/balance", key, &out)
+	switch {
+	case err != nil && status == 0:
+		c.add(Fail, a, "can't reach Monid: "+err.Error(), "check the server's internet access")
+	case status == 401 || status == 403:
+		c.add(Fail, a, "Monid API key rejected", "create a new key at monid.ai and run ./deploy/configure.sh → 7")
+	case status >= 300:
+		c.add(Fail, a, fmt.Sprintf("Monid answered %d: %s", status, body), "")
+	default:
+		c.add(OK, a, "API key works, wallet "+walletText(out), "")
+	}
+}
+
+func walletText(m map[string]any) string {
+	for _, k := range []string{"balance", "available", "amount"} {
+		switch v := m[k].(type) {
+		case float64:
+			return fmt.Sprintf("$%.2f", v)
+		case map[string]any:
+			if f, ok := v["value"].(float64); ok {
+				return fmt.Sprintf("$%.2f", f)
+			}
+		}
+	}
+	return "readable"
 }
 
 // Print writes the results for a terminal.

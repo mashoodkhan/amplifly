@@ -275,6 +275,13 @@ func (s *FileStore) DeleteUser(id string) error {
 	if err := s.deleteOwnerCampaigns(id); err != nil {
 		return err
 	}
+	if fs, _ := s.ListShortlists(id); len(fs) > 0 {
+		for _, f := range fs {
+			if err := s.DeleteShortlist(f.ID); err != nil {
+				return err
+			}
+		}
+	}
 	if ls, _ := s.ListLaunches(id); len(ls) > 0 {
 		for _, l := range ls {
 			if err := s.DeleteLaunch(l.ID); err != nil {

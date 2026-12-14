@@ -99,8 +99,10 @@ type User struct {
 	FreeReportNote string `json:"free_report_note,omitempty"`
 	// SignupPending: the first report couldn't be made yet (X credits ran
 	// out); the scheduler retries it every hour.
-	SignupPending bool      `json:"signup_pending,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
+	SignupPending bool `json:"signup_pending,omitempty"`
+	// FinderFreeUsed: the account's one free creator shortlist is used.
+	FinderFreeUsed bool      `json:"finder_free_used,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
 
 	// Encrypted OAuth tokens (see internal/crypto).
 	AccessTokenEnc  string    `json:"access_token_enc,omitempty"`

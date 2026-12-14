@@ -102,16 +102,22 @@ section_dodo() {
   echo "    saved the product IDs and the webhook secret"
 }
 
+section_monid() {
+  echo; echo "Creator search  (monid.ai → API keys → Create; top up the wallet with a few dollars)"
+  ask MONID_API_KEY "Monid API key"
+}
+
 echo "Amplifly setup. Enter keeps what's there."
-echo "  1) X   2) AI   3) Email   4) Payments   5) All   6) Just run the check"
+echo "  1) X   2) AI   3) Email   4) Payments   5) All   6) Just run the check   7) Creator search (Monid)"
 read -r -p "Choose [5]: " pick
 case "${pick:-5}" in
   1) section_x ;;
   2) section_ai ;;
   3) section_email ;;
   4) section_dodo ;;
-  5) section_x; section_ai; section_email; section_dodo ;;
+  5) section_x; section_ai; section_email; section_dodo; section_monid ;;
   6) ;;
+  7) section_monid ;;
   *) echo "Unknown choice"; exit 1 ;;
 esac
 
