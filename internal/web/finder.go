@@ -1,6 +1,7 @@
 package web
 
 import (
+	"amplifly/internal/plan"
 	"context"
 	"crypto/rand"
 	"encoding/csv"
@@ -228,8 +229,12 @@ var shortlistTmpl = template.Must(template.New("shortlist").Funcs(template.FuncM
 {{else if eq .S.Status "failed"}}<div class="card" style="margin:16px 0"><p><b>This search didn't work.</b> {{.S.Error}}</p><p class="sub">Your credit was given back. Try broader keywords or a wider follower range.</p></div>
 {{else}}
 <p class="sub">We found {{.S.Seen}} accounts posting about this and ranked the best {{len .S.Creators}}. Views and engagement are from their latest original posts (not replies). Fair price = their typical views × ${{.CPMLow}}–{{.CPMHigh}} per 1,000 views; use it as a starting point to negotiate. <a href="/f/{{.S.ID}}.csv">Download CSV</a></p>
+<form id="pickform" method="post" action="/f/{{.S.ID}}/plan" class="card" style="margin:12px 0;position:sticky;top:8px;z-index:5">
+<b>Tick creators, then</b> <select name="plan" style="width:auto;display:inline-block;margin:0 6px"><option value="new">start a new campaign</option>{{range .Plans}}<option value="{{.ID}}">add to {{.Name}}</option>{{end}}</select>
+<button class="btn small">Go</button></form>
 {{range $i, $c := .S.Creators}}
 <div class="card fc" style="margin:12px 0">
+<label class="fpick"><input type="checkbox" name="pick" value="{{$c.Handle}}" form="pickform" style="width:auto"> Pick</label>
 <div class="fhead">{{if $c.Avatar}}<img src="{{$c.Avatar}}" alt="" width="44" height="44">{{end}}
 <div style="min-width:0;flex:1"><b>{{$c.Name}}</b> <a href="https://x.com/{{$c.Handle}}" rel="noopener" target="_blank">@{{$c.Handle}}</a>{{if $c.Verified}} <span class="sub">✓</span>{{end}}<br><span class="sub">{{compact $c.Followers}} followers</span></div>
 <div class="fscore" title="Score out of 100">{{$c.Score}}</div></div>
@@ -251,7 +256,7 @@ var shortlistTmpl = template.Must(template.New("shortlist").Funcs(template.FuncM
 <style>.fhead{display:flex;gap:12px;align-items:center}.fhead img{border-radius:50%;flex:none}.fscore{font-size:26px;font-weight:800;min-width:48px;text-align:right}
 .fbio{margin:8px 0 0;overflow-wrap:anywhere}.fstats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .fstats div{background:#f6f7f9;border-radius:10px;padding:8px}.fstats b{display:block;font-size:16px}.fstats span{font-size:12px;color:#536471}
-.fflag{color:#b54708;font-size:13.5px;margin:6px 0}.fc{overflow-wrap:anywhere}
+.fflag{color:#b54708;font-size:13.5px;margin:6px 0}.fc{overflow-wrap:anywhere;position:relative}.fpick{float:right;font-size:13px;font-weight:600;margin:0 0 6px 8px}
 @media(max-width:600px){.fstats{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 </section>` + layoutBottom))
 
@@ -268,7 +273,11 @@ func (s *Server) viewShortlist(w http.ResponseWriter, r *http.Request, u model.U
 		pageData
 		S               *finder.Shortlist
 		CPMLow, CPMHigh int
+		Plans           []*plan.Plan
 	}{pageData: s.data(r), S: sl, CPMLow: int(finder.CPMLow), CPMHigh: int(finder.CPMHigh)}
+	if ps, ok := s.planStore(); ok {
+		view.Plans, _ = ps.ListPlans(u.ID)
+	}
 	if err := shortlistTmpl.Execute(w, view); err != nil {
 		s.Log.Error("render shortlist", "id", sl.ID, "err", err)
 	}

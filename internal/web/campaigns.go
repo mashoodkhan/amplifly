@@ -86,11 +86,11 @@ var campaignsTmpl = template.Must(template.New("campaigns").Parse(layoutTop + `
 <div class="card" style="margin:16px 0"><h3>New campaign report</h3>
 <p class="sub">{{if .Limit}}{{.Used}} of {{.Limit}} plan posts used this month (resets on the 1st).{{end}}{{if .Balance}} {{.Balance}} credits left{{with .Expiry}}, {{.}}{{end}}.{{end}}</p>
 {{if .Left}}<form method="post" action="/app/campaigns">
-<label for="cname">Campaign name</label><input id="cname" name="name" required maxlength="80" placeholder="e.g. Ledgerly launch, December">
-<label for="cbrand">Brand promoted <span class="sub">(optional)</span></label><input id="cbrand" name="brand" maxlength="60" placeholder="e.g. Ledgerly">
+<label for="cname">Campaign name</label><input id="cname" name="name" required maxlength="80" value="{{.PrefillName}}" placeholder="e.g. Ledgerly launch, December">
+<label for="cbrand">Brand promoted <span class="sub">(optional)</span></label><input id="cbrand" name="brand" maxlength="60" value="{{.PrefillBrand}}" placeholder="e.g. Ledgerly">
 <label for="clinks">Post links, one per line, with what you paid (optional)</label>
 <textarea id="clinks" name="links" rows="7" required placeholder="https://x.com/devsarah/status/1866... $600
-https://x.com/aibuilder/status/1866... $1200"></textarea>
+https://x.com/aibuilder/status/1866... $1200">{{.PrefillLinks}}</textarea>
 <p class="sub">Up to {{.MaxPosts}} posts per report. You can analyse {{.Left}} more{{if and .Limit .Balance}}: plan posts are used first, then credits{{end}}. Run it within 7 days of posting: after that X won't show the replies.</p>
 <p><button class="btn">Make the report</button></p></form>
 {{else}}<p class="sub">You've used this month's plan posts. Buy credits below to keep going, or wait for the 1st.</p>{{end}}
@@ -164,6 +164,7 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 		Campaigns                                         []campaignRow
 		WhiteLabel                                        bool
 		Color                                             string
+		PrefillName, PrefillBrand, PrefillLinks           string
 	}{pageData: s.data(r), Limit: b.Limit, Used: b.Used, Left: b.Left(), Balance: b.Balance, Expiry: b.Expiry,
 		MaxPosts: campaign.MaxPosts, Managed: u.OwnerID != "", CanRun: u.OwnerID == "" && (b.Limit > 0 || b.Balance > 0),
 		AgencyPosts: plans.Get("agency").CampaignPosts,
@@ -171,6 +172,11 @@ func (s *Server) campaignsPage(w http.ResponseWriter, r *http.Request, u model.U
 	if u.Brand != nil {
 		if c := campaign.SafeColor(u.Brand.Color); c != "" {
 			view.Color = strings.ToLower(c)
+		}
+	}
+	if ps, ok := s.Store.(store.Plans); ok && r.URL.Query().Get("plan") != "" {
+		if p, ok, _ := ps.GetPlan(r.URL.Query().Get("plan")); ok && p.OwnerID == u.ID {
+			view.PrefillName, view.PrefillBrand, view.PrefillLinks = p.Name, p.Product, p.PostLinks()
 		}
 	}
 	if cs, ok := s.campaignStore(); ok {
