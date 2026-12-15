@@ -2,6 +2,7 @@
 package web
 
 import (
+	"amplifly/internal/credits"
 	"amplifly/internal/finder"
 	"context"
 	"crypto/hmac"
@@ -13,11 +14,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"amplifly/internal/billing"
+	"amplifly/internal/brief"
 	"amplifly/internal/config"
 	"amplifly/internal/crypto"
 	"amplifly/internal/model"
@@ -27,7 +30,6 @@ import (
 	"amplifly/internal/sample"
 	"amplifly/internal/store"
 	"amplifly/internal/window"
-	"amplifly/internal/brief"
 	"amplifly/internal/xapi"
 )
 
@@ -146,6 +148,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /c/{id}/delete", s.sameOrigin(s.requireUser(s.deleteCampaign)))
 	mux.HandleFunc("POST /admin/run", s.admin(s.adminRun))
 	mux.HandleFunc("POST /admin/plan", s.admin(s.adminPlan))
+	mux.HandleFunc("POST /admin/credits", s.admin(s.adminCredits))
 	return securityHeaders(mux)
 }
 
@@ -616,4 +619,38 @@ func (s *Server) adminPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fmt.Fprintf(w, "@%s is now on %s\n", u.Username, u.Plan)
+}
+
+// POST /admin/credits?user=ID&n=1: gives test credits (server only, like the
+// other admin calls). They expire after 12 months like bought ones.
+func (s *Server) adminCredits(w http.ResponseWriter, r *http.Request) {
+	u, ok, err := s.Store.GetUser(r.URL.Query().Get("user"))
+	if err != nil || !ok {
+		http.Error(w, "user not found", http.StatusNotFound)
+		return
+	}
+	n, err := strconv.Atoi(r.URL.Query().Get("n"))
+	if err != nil || n < 1 || n > 50 {
+		http.Error(w, "n must be 1 to 50", http.StatusBadRequest)
+		return
+	}
+	cr, ok := s.Store.(store.Credits)
+	if !ok {
+		http.Error(w, "no credit store", http.StatusInternalServerError)
+		return
+	}
+	now := time.Now().UTC()
+	id := fmt.Sprintf("admin-%d", now.UnixNano())
+	var bal int
+	err = cr.UpdateCredits(u.ID, func(l *credits.Ledger) error {
+		l.AddPurchase(id, id, n, now)
+		bal = l.Balance(now)
+		return nil
+	})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	s.Log.Info("admin credits", "user", u.ID, "n", n)
+	fmt.Fprintf(w, "@%s got %d credit(s), balance %d\n", u.Username, n, bal)
 }
