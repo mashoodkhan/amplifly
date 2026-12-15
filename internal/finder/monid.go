@@ -67,12 +67,33 @@ func (t anyTweet) post() Post {
 }
 
 // Search returns up to pages pages (~20 posts each) of popular posts.
+// Big searches (over 4 pages) split pages between Top and Latest posts, since
+// X's Top results run out after a few pages.
 func (s MonidSource) Search(ctx context.Context, query string, pages int) ([]Post, error) {
-	var out []Post
+	if pages <= 4 {
+		return s.search(ctx, query, "Top", pages, nil)
+	}
 	seen := map[string]bool{}
+	out, err := s.search(ctx, query, "Top", pages/2, seen)
+	if err != nil && len(out) == 0 {
+		return out, err
+	}
+	more, err2 := s.search(ctx, query, "Latest", pages-pages/2, seen)
+	out = append(out, more...)
+	if err == nil {
+		err = err2
+	}
+	return out, err
+}
+
+func (s MonidSource) search(ctx context.Context, query, kind string, pages int, seen map[string]bool) ([]Post, error) {
+	var out []Post
+	if seen == nil {
+		seen = map[string]bool{}
+	}
 	cursor := ""
 	for i := 0; i < pages; i++ {
-		in := map[string]any{"query": query, "queryType": "Top"}
+		in := map[string]any{"query": query, "queryType": kind}
 		if cursor != "" {
 			in["cursor"] = cursor
 		}

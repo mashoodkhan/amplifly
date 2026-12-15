@@ -39,7 +39,7 @@ var finderTmpl = template.Must(template.New("finder").Funcs(template.FuncMap{"co
 {{else if .Managed}}<div class="card" style="margin:16px 0"><p class="sub">This account is managed by an agency; creator searches are made from the agency account.</p></div>
 {{else}}
 <div class="card" style="margin:16px 0"><h3>New shortlist</h3>
-<p class="sub">{{if .Free}}Your first shortlist is free.{{else}}You have <b>{{.Balance}} credits</b>.{{end}} It takes about 2 minutes (a little longer for 50). If we find fewer than {{.MinOK}} creators, {{if .Free}}your free search comes back{{else}}your credits come back{{end}}.</p>
+<p class="sub">{{if .Free}}Your first shortlist is free.{{else}}You have <b>{{.Balance}} credits</b>.{{end}} It takes about 2 minutes for 20, up to 6 minutes for 200. If we find fewer than {{.MinOK}} creators, {{if .Free}}your free search comes back{{else}}your credits come back{{end}}.</p>
 <form method="post" action="/app/finder" id="finderform" onsubmit="var b=this.querySelector('button.go');b.disabled=true;b.innerHTML='<span class=&quot;spin&quot;></span> Starting the search…'">
 <label for="fname">Name <span class="sub">(optional)</span></label><input id="fname" name="name" maxlength="80" placeholder="e.g. Ledgerly launch, AI devtools">
 {{if .CanSuggest}}<div class="kwhelp"><label for="fdesc">What are you promoting? <span class="sub">(optional: we'll suggest keywords)</span></label>
@@ -122,7 +122,7 @@ func (s *Server) finderPage(w http.ResponseWriter, r *http.Request, u model.User
 type finderSize struct{ N, Credits int }
 
 // finderSizes: shortlist sizes and their price in credits.
-var finderSizes = []finderSize{{10, 1}, {20, 1}, {50, 2}}
+var finderSizes = []finderSize{{10, 1}, {20, 1}, {50, 2}, {100, 4}, {200, 7}}
 
 // finderMinOK: a shortlist with fewer creators than this is refunded.
 const finderMinOK = 5
@@ -212,7 +212,7 @@ func (s *Server) createShortlist(w http.ResponseWriter, r *http.Request, u model
 		src = finder.MonidSource{C: counter}
 	}
 	go func(sl *finder.Shortlist, used map[string]int) {
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 		defer finderProgress.Delete(sl.ID)
 		req := sl.Request
@@ -282,7 +282,7 @@ func (s *Server) deleteShortlist(w http.ResponseWriter, r *http.Request, u model
 	if !ok {
 		return
 	}
-	if sl.Status == finder.StatusRunning && time.Since(sl.CreatedAt) < 10*time.Minute {
+	if sl.Status == finder.StatusRunning && time.Since(sl.CreatedAt) < 25*time.Minute {
 		s.message(w, r, http.StatusConflict, "Still being made", "Wait for the shortlist to finish, then delete it.")
 		return
 	}

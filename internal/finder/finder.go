@@ -24,9 +24,9 @@ const (
 
 	MaxKeywords   = 8
 	ShortlistSize = 20 // default size
-	MaxSize       = 50
+	MaxSize       = 200
 	// readWorkers: accounts read at once (each read is one small paid call).
-	readWorkers = 6
+	readWorkers = 10
 
 	// Fair price per 1,000 median views, in USD. A starting assumption for
 	// sponsored X posts in tech niches; campaigns will tune it later.
@@ -65,11 +65,16 @@ func (r Request) Want() int {
 
 // candidates is how many accounts we read to fill the list: about three
 // per creator wanted, since many fail the quality and fit checks.
-func (r Request) candidates() int { return min(r.Want()*3+10, 160) }
+func (r Request) candidates() int { return min(r.Want()*3+10, 620) }
 
 // pages per keyword search (~20 posts a page).
 func (r Request) pages() int {
-	if r.Want() > 20 {
+	switch w := r.Want(); {
+	case w > 100:
+		return 12
+	case w > 50:
+		return 8
+	case w > 20:
 		return 4
 	}
 	return 2
@@ -178,31 +183,42 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 	}
 	byHandle := map[string]*cand{}
 	var searchErr error
-	for i, kw := range req.Keywords {
-		req.report(Progress{Stage: "search", Done: i, Total: len(req.Keywords), Seen: len(byHandle)})
-		q := Query(kw, req.Lang)
-		posts, err := src.Search(ctx, q, req.pages())
-		if err != nil {
-			searchErr = err
-			if len(posts) == 0 {
-				continue
+	var smu sync.Mutex
+	var swg sync.WaitGroup
+	sem := make(chan struct{}, 4) // keywords searched at once
+	searched := 0
+	req.report(Progress{Stage: "search", Done: 0, Total: len(req.Keywords)})
+	for _, kw := range req.Keywords {
+		swg.Add(1)
+		go func(kw string) {
+			defer swg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			posts, err := src.Search(ctx, Query(kw, req.Lang), req.pages())
+			smu.Lock()
+			defer smu.Unlock()
+			searched++
+			if err != nil {
+				searchErr = err
 			}
-		}
-		for _, p := range posts {
-			h := strings.ToLower(p.Author.Handle)
-			if h == "" || p.IsRepost {
-				continue
+			for _, p := range posts {
+				h := strings.ToLower(p.Author.Handle)
+				if h == "" || p.IsRepost {
+					continue
+				}
+				c := byHandle[h]
+				if c == nil {
+					c = &cand{a: p.Author}
+					byHandle[h] = c
+				}
+				c.nichePosts++
+				c.nicheViews += p.Views
+				c.nicheLikes += p.Likes
 			}
-			c := byHandle[h]
-			if c == nil {
-				c = &cand{a: p.Author}
-				byHandle[h] = c
-			}
-			c.nichePosts++
-			c.nicheViews += p.Views
-			c.nicheLikes += p.Likes
-		}
+			req.report(Progress{Stage: "search", Done: searched, Total: len(req.Keywords), Seen: len(byHandle)})
+		}(kw)
 	}
+	swg.Wait()
 	if len(byHandle) == 0 {
 		if searchErr != nil {
 			return nil, 0, fmt.Errorf("search failed: %w", searchErr)

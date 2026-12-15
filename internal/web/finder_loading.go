@@ -3,7 +3,7 @@ package web
 // finderLoading is the live page shown while a shortlist is being made: a
 // radar that "finds" creators, the four real steps with live counts from
 // /f/{id}/progress, and a progress bar. It reloads itself when done.
-const finderLoading = `<div class="fl card" id="fl" data-id="{{.S.ID}}" data-kw="{{len .S.Request.Keywords}}">
+const finderLoading = `<div class="fl card" id="fl" data-id="{{.S.ID}}" data-want="{{.S.Request.Want}}">
 <div class="fl-radar" aria-hidden="true">
   <div class="fl-ring r1"></div><div class="fl-ring r2"></div><div class="fl-ring r3"></div>
   <div class="fl-sweep"></div>
@@ -19,9 +19,9 @@ const finderLoading = `<div class="fl card" id="fl" data-id="{{.S.ID}}" data-kw=
     <li data-s="search">Searching X for posts on your topic</li>
     <li data-s="read">Reading each creator's latest posts</li>
     <li data-s="check">Checking real reach, engagement and fake followers</li>
-    <li data-s="rank">Pricing and ranking the best 20</li>
+    <li data-s="rank">Pricing and ranking the best {{.S.Request.Want}}</li>
   </ol>
-  <p class="fl-tip" id="fl-tip">Takes about 2 minutes. You can leave this page; the shortlist will be waiting under Find creators.</p>
+  <p class="fl-tip" id="fl-tip">Takes {{if le .S.Request.Want 20}}about 2 minutes{{else if le .S.Request.Want 50}}about 3 minutes{{else}}up to 6 minutes{{end}}. You can leave this page; the shortlist will be waiting under Find creators.</p>
 </div>
 </div>
 <noscript><meta http-equiv="refresh" content="10"></noscript>
@@ -61,14 +61,15 @@ const finderLoading = `<div class="fl card" id="fl" data-id="{{.S.ID}}" data-kw=
 <script>
 (function(){
 var el=document.getElementById('fl');if(!el)return;
-var id=el.dataset.id,order=['search','read','check','rank'];
-var titles={search:'Searching X for your keywords',read:"Reading each creator's latest posts",check:'Checking real reach and fake followers',rank:'Pricing and ranking the best 20'};
+var id=el.dataset.id,want=+el.dataset.want||20,order=['search','read','check','rank'];
+var est=want<=20?120:want<=50?180:want<=100?270:400;
+var titles={search:'Searching X for your keywords',read:"Reading each creator's latest posts",check:'Checking real reach and fake followers',rank:'Pricing and ranking the best '+want};
 var tips=['We skip replies, reposts and pinned posts, so numbers show what a normal post really gets.',
 'Fair price comes from their typical views, not follower count. Followers can be bought; views are harder to fake.',
 'Accounts whose posts reach under 1% of their followers get a warning.',
 'Brand-new posts are left out of typical views: they are still collecting views.',
 'Creators need at least two recent posts on your topic. One lucky post is not enough.',
-'Takes about 2 minutes. You can leave this page; the shortlist will be waiting under Find creators.'];
+'Takes about '+Math.round(est/60)+' minutes. You can leave this page; the shortlist will be waiting under Find creators.'];
 var tipEl=document.getElementById('fl-tip'),ti=0,start=Date.now(),elapsed0=0,shown=0;
 setInterval(function(){ti=(ti+1)%tips.length;tipEl.style.opacity=0;setTimeout(function(){tipEl.textContent=tips[ti];tipEl.style.opacity=1},400)},6000);
 function fmt(s){s=Math.max(0,s|0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
@@ -84,7 +85,7 @@ function tick(){var secs=elapsed0+(Date.now()-start)/1000;document.getElementByI
  if(p.Stage==='search'){pct=2+18*(p.Done/Math.max(1,p.Total))}
  else if(p.Stage==='read'){var k=p.Done/Math.max(1,p.Total);pct=20+75*k;stage(k>0.35?'check':'read')}
  else if(p.Stage==='rank'){pct=97}
- if(!last)pct=Math.min(90,secs/120*90);
+ if(!last)pct=Math.min(90,secs/est*90);
  if(p.Stage!=='read')stage(p.Stage||'search');
  set(pct)}
 function poll(){fetch('/f/'+id+'/progress',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){

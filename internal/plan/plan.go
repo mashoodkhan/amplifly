@@ -31,7 +31,7 @@ var Statuses = []struct{ Key, Label string }{
 	{Posted, "Posted"}, {Paid, "Paid"}, {Dropped, "Dropped"},
 }
 
-const MaxCreators = 50
+const MaxCreators = 200
 
 // Plan is one campaign being planned and run.
 type Plan struct {
