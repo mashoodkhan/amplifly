@@ -1,6 +1,7 @@
 package web
 
 import (
+	"amplifly/internal/brief"
 	"amplifly/internal/finder"
 	"context"
 	"io"
@@ -137,5 +138,42 @@ func TestCheckPostsAndScorecards(t *testing.T) {
 	b, _ = io.ReadAll(do("GET", "/app/scorecards", nil).Body)
 	if !strings.Contains(string(b), "@devguy") || !strings.Contains(string(b), "Not enough data") && !strings.Contains(string(b), "Book again") && !strings.Contains(string(b), "Maybe") {
 		t.Fatalf("scorecards page: %s", b)
+	}
+}
+
+type fakeBriefs struct{}
+
+func (fakeBriefs) Write(_ context.Context, in brief.Input) (brief.Output, error) {
+	return brief.Output{Brief: "Key messages\n- " + in.Product, Angles: map[string]string{"devguy": "Show your monthly close"}}, nil
+}
+
+func TestAIBrief(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.Briefs = fakeBriefs{}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	post := func(path string, form url.Values) *http.Response {
+		req, _ := http.NewRequest("POST", app.URL+path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", "http://app.test")
+		req.AddCookie(testSession(s, "42"))
+		r, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	loc := post("/app/plans", url.Values{"name": {"L"}}).Header.Get("Location")
+	if r := post(loc+"/ai", url.Values{}); !strings.HasSuffix(r.Header.Get("Location"), "ai=empty") {
+		t.Fatalf("empty: %s", r.Header.Get("Location"))
+	}
+	post(loc+"/brief", url.Values{"name": {"L"}, "product": {"Ledgerly"}})
+	post(loc+"/add", url.Values{"handle": {"devguy"}})
+	if r := post(loc+"/ai", url.Values{}); !strings.HasSuffix(r.Header.Get("Location"), "ai=1") {
+		t.Fatalf("ai: %s", r.Header.Get("Location"))
+	}
+	p, _, _ := s.Store.(store.Plans).GetPlan(strings.TrimPrefix(loc, "/p/"))
+	if p.Brief != "Key messages\n- Ledgerly" || p.Creators[0].Angle != "Show your monthly close" || !strings.Contains(p.OutreachDM(p.Creators[0]), "monthly close") {
+		t.Fatalf("plan: %+v", p)
 	}
 }

@@ -69,6 +69,8 @@ type Creator struct {
 	Clicks      int       `json:"clicks,omitempty"`
 	LastClick   time.Time `json:"last_click,omitempty"`
 	Note        string    `json:"note,omitempty"`
+	Bio         string    `json:"bio,omitempty"`
+	Angle       string    `json:"angle,omitempty"` // suggested post angle for them
 	Live        *Live     `json:"live,omitempty"` // their post's numbers, last check
 	// Draft approval: the creator opens /d/{DraftToken}, sees the brief and
 	// sends their draft; the brand approves it or asks for changes.
@@ -382,6 +384,9 @@ func (p *Plan) OutreachDM(c Creator) string {
 		}
 	}
 	b.WriteString(" and think your audience would genuinely like it.")
+	if c.Angle != "" {
+		b.WriteString("\n\nAn idea for your angle: " + strings.TrimSpace(c.Angle))
+	}
 	b.WriteString("\n\nWould you be open to a paid post about it? ")
 	if c.PriceHigh > 0 {
 		fmt.Fprintf(&b, "Happy to discuss a fee in the $%d–%d range. ", c.PriceLow, c.PriceHigh)

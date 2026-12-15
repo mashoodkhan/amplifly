@@ -27,6 +27,7 @@ import (
 	"amplifly/internal/sample"
 	"amplifly/internal/store"
 	"amplifly/internal/window"
+	"amplifly/internal/brief"
 	"amplifly/internal/xapi"
 )
 
@@ -42,6 +43,8 @@ type Server struct {
 	CampaignRun func(ctx context.Context, id string) error
 	// Finder reads public X data for creator shortlists; nil turns it off.
 	Finder finder.Source
+	// Briefs writes campaign briefs and creator angles with AI; nil turns it off.
+	Briefs brief.Writer
 	// LaunchRun makes a launch report; nil uses Runner.RunLaunch (tests set it).
 	LaunchRun func(ctx context.Context, id string) error
 	Log       *slog.Logger
@@ -116,6 +119,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /app/plans", s.requireUser(s.plansPage))
 	mux.HandleFunc("POST /app/plans", s.sameOrigin(s.requireUser(s.createPlan)))
 	mux.HandleFunc("POST /p/{id}/check", s.sameOrigin(s.requireUser(s.checkPlanPosts)))
+	mux.HandleFunc("POST /p/{id}/ai", s.sameOrigin(s.requireUser(s.writePlanBrief)))
 	mux.HandleFunc("POST /p/{id}/c/{handle}/draftlink", s.sameOrigin(s.requireUser(s.makeDraftLink)))
 	mux.HandleFunc("POST /p/{id}/c/{handle}/review", s.sameOrigin(s.requireUser(s.reviewDraft)))
 	mux.HandleFunc("GET /d/{token}", s.draftPage)

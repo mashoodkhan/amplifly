@@ -192,7 +192,7 @@ func (s *Server) fromShortlist(w http.ResponseWriter, r *http.Request, u model.U
 
 func fromFinder(c finder.Creator) plan.Creator {
 	return plan.Creator{Handle: c.Handle, Name: c.Name, Avatar: c.Avatar, Followers: c.Followers, MedianViews: c.MedianViews,
-		Score: c.Score, PriceLow: c.PriceLow, PriceHigh: c.PriceHigh, Flags: c.Flags}
+		Score: c.Score, PriceLow: c.PriceLow, PriceHigh: c.PriceHigh, Flags: c.Flags, Bio: c.Bio}
 }
 
 func (s *Server) ownPlan(w http.ResponseWriter, r *http.Request, u model.User) (*plan.Plan, bool) {
@@ -253,6 +253,7 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 <span class="sub">{{with $c.Live}}{{if .Missing}}post not found{{else}}<b>{{compact .Views}} views</b>{{if $c.VsUsual}} ({{printf "%.1f" $c.VsUsual}}× usual){{end}}{{if not .Disclosed}} · ⚠ no #ad{{end}}{{end}} · {{else}}{{end}}{{if $c.MedianViews}}{{compact $c.MedianViews}} typical views{{end}}{{if $c.Fee}} · {{money $c.Fee}}{{else if $c.PriceHigh}} · fair ${{$c.PriceLow}}–{{$c.PriceHigh}}{{end}}{{if $c.Clicks}} · {{$c.Clicks}} clicks{{end}}</span>
 </summary>
 {{range $c.Flags}}<p class="fflag">⚠ {{.}}</p>{{end}}
+{{with $c.Angle}}<p class="sub"><b>Post angle for them:</b> {{.}}</p>{{end}}
 {{with $c.Live}}{{if not .Missing}}<p class="sub">Their post: {{compact .Views}} views · {{.Likes}} likes · {{.Replies}} replies · {{.Reposts}} reposts{{if .Quotes}} · {{.Quotes}} quotes{{end}}{{if $c.Fee}}{{if .Views}} · ${{printf "%.2f" (cpm $c.Fee .Views)}} per 1,000 views{{end}}{{end}}. <a href="{{$c.PostURL}}" rel="noopener" target="_blank">Open post</a></p>{{else}}<p class="fflag">⚠ We couldn't find their post. It may be deleted or the account is private.</p>{{end}}{{end}}
 <form method="post" action="/p/{{$.P.ID}}/c/{{$c.Handle}}">
 <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -287,7 +288,8 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 {{if .HasLinks}}<p><a class="btn" href="/app/campaigns?plan={{.P.ID}}">Make the campaign report</a></p>{{end}}
 </div>
 
-<details class="card" style="margin:16px 0"><summary><b>Brief</b> <span class="sub">(edit)</span></summary>
+<details class="card" style="margin:16px 0"{{if .OpenBrief}} open{{end}}><summary><b>Brief</b> <span class="sub">(edit)</span></summary>
+{{if .CanAI}}<form method="post" action="/p/{{.P.ID}}/ai" style="margin:8px 0"><button class="btn ghost small">{{if .P.Brief}}Rewrite brief and creator angles with AI{{else}}Write brief and creator angles with AI{{end}}</button> <span class="sub">Uses only what you wrote above. It replaces the key messages below; edit anything after.</span></form>{{end}}
 <form method="post" action="/p/{{.P.ID}}/brief">
 <label>Campaign name</label><input name="name" required maxlength="80" value="{{.P.Name}}">
 <label>What you're promoting</label><input name="product" maxlength="120" value="{{.P.Product}}">
@@ -333,8 +335,10 @@ func (s *Server) viewPlan(w http.ResponseWriter, r *http.Request, u model.User) 
 		Open     string
 		HasLinks bool
 		CanTrack bool
-		CanCheck bool
-		Checked  string
+		CanCheck  bool
+		Checked   string
+		CanAI     bool
+		OpenBrief bool
 	}{pageData: s.data(r), P: p, CanTrack: s.canTrack(u.ID), T: p.Totals(), Statuses: plan.Statuses, Base: strings.TrimRight(s.Cfg.BaseURL, "/"),
 		Open: r.URL.Query().Get("open"), HasLinks: p.PostLinks() != ""}
 	for _, c := range p.Creators {
@@ -345,6 +349,17 @@ func (s *Server) viewPlan(w http.ResponseWriter, r *http.Request, u model.User) 
 	}
 	if !p.CheckedAt.IsZero() {
 		view.Checked = humanAgo(time.Since(p.CheckedAt))
+	}
+	view.CanAI = s.Briefs != nil && u.OwnerID == ""
+	switch r.URL.Query().Get("ai") {
+	case "1":
+		view.Notice, view.OpenBrief = "Brief written. Check it, edit anything, and save.", true
+	case "wait":
+		view.Notice = "You've used AI briefs a lot this hour. Try again later."
+	case "empty":
+		view.Notice, view.OpenBrief = "Add what you're promoting (and any notes) to the brief first, then try again.", true
+	case "fail":
+		view.Notice = "Couldn't write the brief right now. Try again in a minute."
 	}
 	switch r.URL.Query().Get("checked") {
 	case "1":

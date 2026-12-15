@@ -128,6 +128,7 @@ var draftTmpl = template.Must(template.New("draft").Parse(layoutTop + `
 {{with .P.Product}}<p><b>What you're promoting:</b> {{.}}</p>{{end}}
 {{with .P.Goal}}<p><b>Goal:</b> {{.}}</p>{{end}}
 {{with .P.LaunchDate}}<p><b>Launch date:</b> {{.}}</p>{{end}}
+{{with .C.Angle}}<p><b>An angle that could suit you:</b> {{.}}</p>{{end}}
 {{with .P.Brief}}<p><b>Key messages, do's and don'ts</b></p><p class="brief">{{.}}</p>{{end}}
 {{if .Track}}<p><b>Your link to use in the post:</b> <code>{{.Track}}</code> <button type="button" class="btn ghost small" data-copy="{{.Track}}">Copy</button></p>{{end}}
 <p class="sub">Please mark the post as paid: add #ad, or use X's paid-partnership label.</p>

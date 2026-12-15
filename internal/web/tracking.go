@@ -5,8 +5,10 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"amplifly/internal/brief"
 	"amplifly/internal/finder"
 	"amplifly/internal/model"
 	"amplifly/internal/numfmt"
@@ -151,4 +153,57 @@ func (s *Server) scorecardsPage(w http.ResponseWriter, r *http.Request, u model.
 	if err := scorecardsTmpl.Execute(w, view); err != nil {
 		s.Log.Error("render scorecards", "err", err)
 	}
+}
+
+var aiHits = &hitLimiter{}
+
+// writePlanBrief asks AI for a brief and one angle per creator, from what
+// the brand already wrote. Limited per account per hour (it costs us).
+func (s *Server) writePlanBrief(w http.ResponseWriter, r *http.Request, u model.User) {
+	if s.Briefs == nil || u.OwnerID != "" {
+		http.NotFound(w, r)
+		return
+	}
+	p, ok := s.ownPlan(w, r, u)
+	if !ok {
+		return
+	}
+	if p.Product == "" && p.Brief == "" {
+		http.Redirect(w, r, "/p/"+p.ID+"?ai=empty", http.StatusSeeOther)
+		return
+	}
+	if !aiHits.allow(u.ID, 6, time.Now()) {
+		http.Redirect(w, r, "/p/"+p.ID+"?ai=wait", http.StatusSeeOther)
+		return
+	}
+	in := brief.Input{Product: p.Product, Link: p.Link, Goal: p.Goal, Notes: p.Brief}
+	for _, c := range p.Creators {
+		if c.Status != plan.Dropped {
+			in.Creators = append(in.Creators, brief.Creator{Handle: c.Handle, Name: c.Name, Bio: c.Bio})
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	out, err := s.Briefs.Write(ctx, in)
+	if err != nil {
+		s.Log.Error("ai brief", "plan", p.ID, "err", err)
+		http.Redirect(w, r, "/p/"+p.ID+"?ai=fail", http.StatusSeeOther)
+		return
+	}
+	s.campaignMu.Lock()
+	defer s.campaignMu.Unlock()
+	if p, ok = s.ownPlan(w, r, u); !ok {
+		return
+	}
+	p.Brief = out.Brief
+	for i := range p.Creators {
+		if a, ok := out.Angles[strings.ToLower(p.Creators[i].Handle)]; ok {
+			p.Creators[i].Angle = a
+		}
+	}
+	if err := s.savePlan(p); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/p/"+p.ID+"?ai=1", http.StatusSeeOther)
 }
