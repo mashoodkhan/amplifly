@@ -1,6 +1,7 @@
 package web
 
 import (
+	"amplifly/internal/store"
 	"context"
 	"io"
 	"net/http"
@@ -61,7 +62,7 @@ func TestFinderFreeThenCreditsAndOwnerOnly(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if !strings.Contains(body, "@devguy") || !strings.Contains(body, "$50–120") {
-		t.Fatalf("shortlist page missing creator or price")
+		t.Fatalf("shortlist page missing creator or price: %s", body[len(body)/2:])
 	}
 	// Second one needs a credit; user has none.
 	if resp := post(); resp.StatusCode != http.StatusBadRequest {
@@ -87,5 +88,31 @@ func TestBrandLoginPlan(t *testing.T) {
 	r := httptest.NewRequest("GET", "/auth/x/login?brand=1", nil)
 	if got := loginPlan(r); got != "brand" {
 		t.Fatalf("loginPlan = %q, want brand", got)
+	}
+}
+
+func TestShortlistProgressOwnerOnly(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	ss := s.Store.(store.Shortlists)
+	sl := &finder.Shortlist{ID: "sprog1", OwnerID: "42", Status: finder.StatusRunning, CreatedAt: time.Now()}
+	ss.SaveShortlist(sl)
+	finderProgress.Store(sl.ID, finder.Progress{Stage: "read", Done: 3, Total: 30, Seen: 120, Found: 2})
+	defer finderProgress.Delete(sl.ID)
+	get := func(user string) (int, string) {
+		req, _ := http.NewRequest("GET", app.URL+"/f/sprog1/progress", nil)
+		req.AddCookie(testSession(s, user))
+		r, _ := http.DefaultClient.Do(req)
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(b)
+	}
+	if code, body := get("42"); code != 200 || !strings.Contains(body, `"stage":"read"`) || !strings.Contains(body, `"Seen":120`) {
+		t.Fatalf("progress: %d %s", code, body)
+	}
+	other, _, _ := s.Store.GetUser("42")
+	other.ID = "77"
+	s.Store.UpsertUser(other)
+	if code, _ := get("77"); code != http.StatusNotFound {
+		t.Fatalf("other user saw progress: %d", code)
 	}
 }

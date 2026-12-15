@@ -38,6 +38,21 @@ type Request struct {
 	MinFollowers int      `json:"min_followers"`
 	MaxFollowers int      `json:"max_followers"`
 	Lang         string   `json:"lang,omitempty"` // "en" or ""
+	// Progress, if set, hears how the run is going (for a live progress page).
+	Progress func(Progress) `json:"-"`
+}
+
+// Progress is where a run is: searching keywords, reading candidates, done.
+type Progress struct {
+	Stage       string `json:"stage"` // "search", "read", "rank"
+	Done, Total int
+	Seen, Found int // accounts found posting about it; creators that passed
+}
+
+func (r Request) report(p Progress) {
+	if r.Progress != nil {
+		r.Progress(p)
+	}
 }
 
 // Shortlist is one finder run.
@@ -135,7 +150,8 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 	}
 	byHandle := map[string]*cand{}
 	var searchErr error
-	for _, kw := range req.Keywords {
+	for i, kw := range req.Keywords {
+		req.report(Progress{Stage: "search", Done: i, Total: len(req.Keywords), Seen: len(byHandle)})
 		q := Query(kw, req.Lang)
 		posts, err := src.Search(ctx, q, pagesPerKeyword)
 		if err != nil {
@@ -186,7 +202,8 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 		cands = cands[:MaxCandidates]
 	}
 	var out []Creator
-	for _, c := range cands {
+	for i, c := range cands {
+		req.report(Progress{Stage: "read", Done: i, Total: len(cands), Seen: seen, Found: len(out)})
 		if ctx.Err() != nil {
 			return nil, seen, ctx.Err()
 		}
@@ -219,6 +236,7 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 		cr.Score = scoreOf(cr)
 		out = append(out, cr)
 	}
+	req.report(Progress{Stage: "rank", Done: 1, Total: 1, Seen: seen, Found: len(out)})
 	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if len(out) > ShortlistSize {
 		out = out[:ShortlistSize]

@@ -6,11 +6,13 @@ import (
 	"crypto/rand"
 	"encoding/csv"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"amplifly/internal/credits"
@@ -37,7 +39,7 @@ var finderTmpl = template.Must(template.New("finder").Funcs(template.FuncMap{"co
 {{else}}
 <div class="card" style="margin:16px 0"><h3>New shortlist</h3>
 <p class="sub">{{if .Free}}Your first shortlist is free.{{else}}Each shortlist takes {{.Cost}} credit. You have <b>{{.Balance}} credits</b>.{{end}} It takes about 2 minutes.</p>
-<form method="post" action="/app/finder">
+<form method="post" action="/app/finder" onsubmit="var b=this.querySelector('button');b.disabled=true;b.innerHTML='<span class=&quot;spin&quot;></span> Starting the search…'">
 <label for="fname">Name <span class="sub">(optional)</span></label><input id="fname" name="name" maxlength="80" placeholder="e.g. Ledgerly launch, AI devtools">
 <label for="fkw">Keywords <span class="sub">(up to 5, one per line or comma-separated; short phrases work best)</span></label>
 <textarea id="fkw" name="keywords" rows="3" required placeholder="ai coding agent&#10;cursor ide&#10;vibe coding"></textarea>
@@ -46,6 +48,7 @@ var finderTmpl = template.Must(template.New("finder").Funcs(template.FuncMap{"co
 <div style="flex:1;min-width:140px"><label for="fmax">to</label><input id="fmax" name="max" inputmode="numeric" value="250000"></div>
 </div>
 <label><input type="checkbox" name="en" value="1" checked style="width:auto"> English posts only</label>
+<style>.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;vertical-align:-2px;margin-right:6px;animation:fl-s .8s linear infinite}@keyframes fl-s{to{transform:rotate(360deg)}}</style>
 <p><button class="btn"{{if not .CanRun}} disabled{{end}}>Find creators</button>{{if not .CanRun}} <a class="btn ghost small" href="/#credits">Buy credits</a>{{end}}</p></form></div>
 {{end}}
 <div class="card" style="margin:16px 0"><h3>Your shortlists</h3>
@@ -147,7 +150,10 @@ func (s *Server) createShortlist(w http.ResponseWriter, r *http.Request, u model
 	go func(sl *finder.Shortlist, used map[string]int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		defer cancel()
-		creators, seen, err := finder.Run(ctx, src, sl.Request, time.Now())
+		defer finderProgress.Delete(sl.ID)
+		req := sl.Request
+		req.Progress = func(p finder.Progress) { finderProgress.Store(sl.ID, p) }
+		creators, seen, err := finder.Run(ctx, src, req, time.Now())
 		sl.Seen, sl.DoneAt = seen, time.Now().UTC()
 		if counter != nil {
 			sl.CostUSD = counter.Spent()
@@ -225,7 +231,7 @@ var shortlistTmpl = template.Must(template.New("shortlist").Funcs(template.FuncM
 <p class="sub"><a href="/app/finder">← Find creators</a></p>
 <h2>{{if .S.Name}}{{.S.Name}}{{else}}Creator shortlist{{end}}</h2>
 <p class="sub">Keywords: {{join .S.Request.Keywords ", "}} · followers {{compact (int64 .S.Request.MinFollowers)}}–{{compact (int64 .S.Request.MaxFollowers)}}{{if .S.Request.Lang}} · English{{end}}</p>
-{{if eq .S.Status "running"}}<div class="card" style="margin:16px 0"><p><b>Finding creators…</b> This takes about 2 minutes. The page refreshes by itself.</p></div><meta http-equiv="refresh" content="10">
+{{if eq .S.Status "running"}}` + finderLoading + `
 {{else if eq .S.Status "failed"}}<div class="card" style="margin:16px 0"><p><b>This search didn't work.</b> {{.S.Error}}</p><p class="sub">Your credit was given back. Try broader keywords or a wider follower range.</p></div>
 {{else}}
 <p class="sub">We found {{.S.Seen}} accounts posting about this and ranked the best {{len .S.Creators}}. Views and engagement are from their latest original posts (not replies). Fair price = their typical views × ${{.CPMLow}}–{{.CPMHigh}} per 1,000 views; use it as a starting point to negotiate. <a href="/f/{{.S.ID}}.csv">Download CSV</a></p>
@@ -252,7 +258,7 @@ var shortlistTmpl = template.Must(template.New("shortlist").Funcs(template.FuncM
 </div>
 {{end}}
 {{end}}
-<form method="post" action="/f/{{.S.ID}}/delete" style="margin:24px 0"><button class="btn ghost small">Delete shortlist</button></form>
+{{if ne .S.Status "running"}}<form method="post" action="/f/{{.S.ID}}/delete" style="margin:24px 0"><button class="btn ghost small">Delete shortlist</button></form>{{end}}
 <style>.fhead{display:flex;gap:12px;align-items:center}.fhead img{border-radius:50%;flex:none}.fscore{font-size:26px;font-weight:800;min-width:48px;text-align:right}
 .fbio{margin:8px 0 0;overflow-wrap:anywhere}.fstats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .fstats div{background:#f6f7f9;border-radius:10px;padding:8px}.fstats b{display:block;font-size:16px}.fstats span{font-size:12px;color:#536471}
@@ -281,6 +287,28 @@ func (s *Server) viewShortlist(w http.ResponseWriter, r *http.Request, u model.U
 	if err := shortlistTmpl.Execute(w, view); err != nil {
 		s.Log.Error("render shortlist", "id", sl.ID, "err", err)
 	}
+}
+
+// finderProgress holds live progress of running shortlists (id -> finder.Progress).
+var finderProgress sync.Map
+
+// GET /f/{id}/progress: JSON for the loading page.
+func (s *Server) shortlistProgress(w http.ResponseWriter, r *http.Request, u model.User) {
+	sl, _, ok := s.ownShortlist(w, r, u)
+	if !ok {
+		return
+	}
+	out := struct {
+		Status  string          `json:"status"`
+		Elapsed int             `json:"elapsed"`
+		P       finder.Progress `json:"p"`
+	}{Status: sl.Status, Elapsed: int(time.Since(sl.CreatedAt).Seconds())}
+	if v, ok := finderProgress.Load(sl.ID); ok {
+		out.P = v.(finder.Progress)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(out)
 }
 
 func (s *Server) shortlistCSV(w http.ResponseWriter, sl *finder.Shortlist) {
