@@ -312,7 +312,7 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 .d-submitted{background:#ffe7c2}.d-approved{background:#d9f2e3}.d-changes{background:#f8dede}
 .draftbox{border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}.draft{white-space:pre-wrap;margin:6px 0;padding:10px;background:#f7f9f9;border-radius:10px;font-size:14px}
 .fflag{color:#b54708;font-size:13.5px;margin:6px 0}.dm{width:100%;font:inherit;font-size:13.5px}code{background:#f3f4f6;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
-@media(max-width:700px){.pstats{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
+@media(max-width:700px){.pstats{grid-template-columns:repeat(3,minmax(0,1fr))}.pstats.live{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <script>
 document.querySelectorAll('textarea.dm').forEach(function(t,i){t.id='dm'+i});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copy],[data-copyfrom]');if(!b)return;
