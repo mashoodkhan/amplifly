@@ -20,9 +20,9 @@ func (fakeFinder) Search(_ context.Context, q string, _ int) ([]finder.Post, err
 }
 func (fakeFinder) UserPosts(_ context.Context, h string) ([]finder.Post, error) {
 	var out []finder.Post
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 8; i++ {
 		out = append(out, finder.Post{ID: string(rune('a' + i)), URL: "https://x.com/devguy/status/1", Views: 8000, Likes: 200,
-			Created: time.Now().Add(-time.Duration(i) * 24 * time.Hour), Author: finder.Author{Handle: h, Followers: 20000}})
+			Text: "shipping ai agents today", Created: time.Now().Add(-time.Duration(i+2) * 24 * time.Hour), Author: finder.Author{Handle: h, Followers: 20000}})
 	}
 	return out, nil
 }
