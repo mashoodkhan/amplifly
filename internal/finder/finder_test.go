@@ -28,7 +28,7 @@ func posts(h string, followers int64, views ...int64) []Post {
 	var out []Post
 	for i, v := range views {
 		out = append(out, Post{ID: fmt.Sprint(h, i), URL: "https://x.com/" + h + "/status/" + fmt.Sprint(i), Views: v, Likes: v / 50, Replies: v / 500,
-			Created: now.Add(-time.Duration(i) * 24 * time.Hour), Author: Author{Handle: h, Name: h, Followers: followers}})
+			Text: "notes on ai agents and devops", Created: now.Add(-time.Duration(i+2) * 24 * time.Hour), Author: Author{Handle: h, Name: h, Followers: followers}})
 	}
 	return out
 }
@@ -36,7 +36,7 @@ func posts(h string, followers int64, views ...int64) []Post {
 func TestRunRanksRealReachAboveBigFollowerCounts(t *testing.T) {
 	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 	good := posts("good", 20000, 9000, 12000, 8000, 15000, 10000)
-	inflated := posts("inflated", 200000, 300, 400, 250, 500, 350) // big account, tiny reach
+	inflated := posts("inflated", 200000, 600, 700, 650, 800, 750) // big account, tiny reach
 	src := fakeSrc{
 		search: map[string][]Post{"ai agents": append(good[:2:2], inflated[:2]...)},
 		users:  map[string][]Post{"good": good, "inflated": inflated},
@@ -58,7 +58,7 @@ func TestRunRanksRealReachAboveBigFollowerCounts(t *testing.T) {
 
 func TestFollowerRangeAndAds(t *testing.T) {
 	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
-	a := posts("a", 5000, 2000, 2500, 3000, 2200)
+	a := posts("a", 5000, 2000, 2500, 3000, 2200, 2400)
 	a[0].Text = "loving this tool #ad"
 	a[0].Views = 400
 	big := posts("big", 900000, 50000, 60000, 70000)
@@ -88,5 +88,35 @@ func TestQueryAndKeywords(t *testing.T) {
 	}
 	if roundPrice(87) != 85 || roundPrice(143) != 140 || roundPrice(1234) != 1250 || roundPrice(1) != 5 {
 		t.Fatal("rounding")
+	}
+}
+
+func TestFitSettleAndPrice(t *testing.T) {
+	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	if !Matches("Cursor is the best AI coding assistant", []string{"ai coding tools"}) || Matches("I love coding at night", []string{"ai coding tools"}) {
+		t.Fatal("topic matching wrong")
+	}
+	if Matches("said it again", []string{"ai"}) || !Matches("new AI model out", []string{"ai"}) {
+		t.Fatal("whole-word matching wrong")
+	}
+	// Off-topic account found by one lucky post is dropped.
+	off := posts("off", 10000, 5000, 5000, 5000, 5000, 5000)
+	for i := range off {
+		off[i].Text = "career tips"
+	}
+	off[0].Text = "ai agents are wild"
+	src := fakeSrc{search: map[string][]Post{"ai agents": {off[0]}}, users: map[string][]Post{"off": off}}
+	if got, _, _ := Run(context.Background(), src, Request{Keywords: []string{"ai agents"}}, now); len(got) != 0 {
+		t.Fatalf("off-topic creator kept: %+v", got)
+	}
+	// A post from an hour ago doesn't drag typical views down.
+	ps := posts("s", 10000, 2000, 2000, 2000, 2000, 2000)
+	ps = append(ps, Post{ID: "new", Views: 10, Created: now.Add(-time.Hour), Author: ps[0].Author})
+	c := Score(ps[0].Author, ps, now)
+	if c.MedianViews != 2000 || c.PriceLow != 10 || c.PriceHigh != 30 {
+		t.Fatalf("settle/price: %+v", c)
+	}
+	if roundPrice(0.5*6) == 0 {
+		t.Fatal("price zero")
 	}
 }

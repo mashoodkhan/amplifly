@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -194,9 +195,26 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 			continue // skip one unreadable account, keep going
 		}
 		cr := Score(c.a, posts, now)
-		cr.NichePosts, cr.NicheViews = c.nichePosts, c.nicheViews
-		if cr.Posts < 3 {
+		cr.NicheViews = c.nicheViews
+		// Fit: how many of their own recent posts are on the topic (the search
+		// hit counts once), and whether their bio says it.
+		topic := TopicPosts(posts, req.Keywords)
+		if topic < c.nichePosts {
+			topic = c.nichePosts
+		}
+		cr.NichePosts = topic
+		bioFit := Matches(c.a.Bio, req.Keywords)
+		if cr.Posts < MinPosts {
 			continue // too little to judge
+		}
+		if cr.MedianViews < MinMedianViews {
+			continue // too small to be worth a paid post
+		}
+		if topic < 2 && !bioFit {
+			continue // one lucky post on the topic isn't a niche creator
+		}
+		if bioFit && cr.NichePosts < 3 {
+			cr.NichePosts++ // bio counts as one signal of fit
 		}
 		cr.Score = scoreOf(cr)
 		out = append(out, cr)
@@ -209,6 +227,66 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 		return nil, seen, errors.New("no creator in that follower range had enough recent posts to judge")
 	}
 	return out, seen, nil
+}
+
+// MinPosts is the fewest settled original posts we judge an account on;
+// MinMedianViews drops accounts too small for a paid post.
+const (
+	MinPosts       = 5
+	MinMedianViews = 500
+	// SettleTime: posts younger than this are still collecting views, so
+	// they'd drag the typical-views number down.
+	SettleTime = 24 * time.Hour
+)
+
+var stopWords = map[string]bool{"the": true, "and": true, "for": true, "with": true, "tools": true, "tool": true, "app": true, "apps": true, "best": true, "new": true}
+
+// Matches reports whether text is about one of the keywords: the whole
+// phrase, or (for multi-word keywords) at least two of its main words.
+func Matches(text string, keywords []string) bool {
+	t := " " + strings.ToLower(nonWord.ReplaceAllString(text, " ")) + " "
+	for _, kw := range keywords {
+		k := strings.ToLower(strings.Trim(kw, `" `))
+		words := strings.Fields(nonWord.ReplaceAllString(k, " "))
+		if len(words) == 0 {
+			continue
+		}
+		if strings.Contains(t, " "+strings.Join(words, " ")+" ") {
+			return true
+		}
+		var main []string
+		for _, w := range words {
+			if !stopWords[w] && w != "or" {
+				main = append(main, w)
+			}
+		}
+		if len(main) < 2 {
+			continue
+		}
+		hit := 0
+		for _, w := range main {
+			if strings.Contains(t, " "+w+" ") || strings.Contains(t, " "+w+"s ") {
+				hit++
+			}
+		}
+		if hit >= 2 {
+			return true
+		}
+	}
+	return false
+}
+
+var nonWord = regexp.MustCompile(`[^\p{L}\p{N}#]+`)
+
+// TopicPosts counts original posts that match the keywords.
+func TopicPosts(posts []Post, keywords []string) int {
+	n := 0
+	for _, p := range posts {
+		if !p.IsReply && !p.IsRepost && Matches(p.Text, keywords) {
+			n++
+		}
+	}
+	return n
 }
 
 // Query builds an X advanced search for one keyword: popular original posts.
@@ -243,12 +321,20 @@ func Score(a Author, posts []Post, now time.Time) Creator {
 	var views, adViews []int64
 	var eng, viewSum int64
 	var first, last time.Time
+	recent := 0
 	for _, p := range posts {
 		if p.IsReply || p.IsRepost || p.IsPinned {
 			continue // a pinned post can be months old and skew the numbers
 		}
 		if c.Name == "" && p.Author.Name != "" {
 			c.Name, c.Avatar = p.Author.Name, p.Author.Avatar
+		}
+		if !p.Created.IsZero() && now.Sub(p.Created) < SettleTime {
+			recent++ // still collecting views: counts for how often they post only
+			if p.Created.After(last) {
+				last = p.Created
+			}
+			continue
 		}
 		views = append(views, p.Views)
 		viewSum += p.Views
@@ -283,13 +369,16 @@ func Score(a Author, posts []Post, now time.Time) Creator {
 		span = 7 * 24 * time.Hour
 	}
 	if span > 0 {
-		c.PerWeek = round1(float64(c.Posts) / (span.Hours() / (24 * 7)))
+		c.PerWeek = round1(float64(c.Posts+recent) / (span.Hours() / (24 * 7)))
 	}
 	if len(adViews) > 0 {
 		c.SponsoredMedian = median(adViews)
 	}
 	c.PriceLow = roundPrice(float64(c.MedianViews) / 1000 * CPMLow)
 	c.PriceHigh = roundPrice(float64(c.MedianViews) / 1000 * CPMHigh)
+	if c.PriceHigh <= c.PriceLow {
+		c.PriceHigh = c.PriceLow + 5
+	}
 	c.Flags = flags(a, c, now)
 	return c
 }
@@ -310,6 +399,12 @@ func flags(a Author, c Creator, now time.Time) []string {
 	}
 	if a.Following > 0 && a.Followers > 0 && float64(a.Following) > float64(a.Followers)*1.5 && a.Followers > 2000 {
 		f = append(f, "Follows far more accounts than follow them (follow-back growth)")
+	}
+	if c.Posts < 8 {
+		f = append(f, "Few recent posts to judge from, so these numbers are rough")
+	}
+	if c.MedianViews > 0 && c.BestViews > c.MedianViews*20 {
+		f = append(f, "One post went far bigger than the rest; don't price them on it")
 	}
 	if c.PerWeek < 1 {
 		f = append(f, "Posts less than once a week")

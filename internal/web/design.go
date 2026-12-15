@@ -87,8 +87,8 @@ footer.site a{text-decoration:none}footer.site a:hover{text-decoration:underline
 `
 
 const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{block "title" .}}{{.Product}}: weekly growth reports for creators and brands{{end}}</title>
-<meta name="description" content="Every Friday, a report on what worked in your posts and replies, what didn't, and what to post next. For creators, brands and agencies.">
+<title>{{block "title" .}}{{.Product}}: creator campaigns on X that pay off{{end}}</title>
+<meta name="description" content="Find X creators with real reach, pay a fair price, track every post and click, and know who to book again. Plus a weekly report for creators.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/anton.woff" as="font" type="font/woff" crossorigin>
 <style>` + baseCSS + `</style></head><body class="{{.BodyClass}}">
