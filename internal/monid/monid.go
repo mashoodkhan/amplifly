@@ -80,7 +80,11 @@ func (c *Client) Run(ctx context.Context, provider, endpoint string, input map[s
 	}
 	var r runResp
 	status, err := c.do(ctx, http.MethodPost, "/v1/run", body, &r)
-	if err != nil && (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) {
+	_, composite := input["queryParams"]
+	if _, ok := input["pathParams"]; ok {
+		composite = true
+	}
+	if err != nil && !composite && (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) {
 		// Some Monid versions take the composite {body, queryParams, pathParams}.
 		body["input"] = map[string]any{"body": input}
 		r = runResp{}

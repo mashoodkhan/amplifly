@@ -116,6 +116,11 @@ type Source interface {
 	UserPosts(ctx context.Context, handle string) ([]Post, error)
 }
 
+// PostLookup fetches posts by ID, for checking creators' campaign posts.
+type PostLookup interface {
+	Tweets(ctx context.Context, ids []string) ([]Post, error)
+}
+
 // Run fills the shortlist. It never returns more than ShortlistSize creators.
 func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator, int, error) {
 	if len(req.Keywords) == 0 {

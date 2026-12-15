@@ -48,6 +48,7 @@ type Plan struct {
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 	ReportID   string    `json:"report_id,omitempty"` // campaign report made from it
+	CheckedAt  time.Time `json:"checked_at,omitempty"` // last live check of posts
 }
 
 // Creator is one creator in the plan.
@@ -68,7 +69,47 @@ type Creator struct {
 	Clicks      int       `json:"clicks,omitempty"`
 	LastClick   time.Time `json:"last_click,omitempty"`
 	Note        string    `json:"note,omitempty"`
+	Live        *Live     `json:"live,omitempty"` // their post's numbers, last check
 }
+
+// Live is a posted creator's campaign post as of the last check.
+type Live struct {
+	Views, Likes, Reposts, Replies, Quotes int64
+	Disclosed                              bool      // #ad, #sponsored, "paid partnership"...
+	Missing                                bool      // post not found (deleted or private)
+	CheckedAt                              time.Time `json:"checked_at"`
+}
+
+// VsUsual is views divided by the creator's typical views (0 if unknown).
+func (c Creator) VsUsual() float64 {
+	if c.Live == nil || c.MedianViews <= 0 {
+		return 0
+	}
+	return float64(c.Live.Views) / float64(c.MedianViews)
+}
+
+// PostID is the numeric ID at the end of the creator's post URL.
+func (c Creator) PostID() string {
+	i := strings.LastIndex(c.PostURL, "/status/")
+	if i < 0 {
+		return ""
+	}
+	id := c.PostURL[i+len("/status/"):]
+	if j := strings.IndexAny(id, "/?#"); j >= 0 {
+		id = id[:j]
+	}
+	for _, r := range id {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	return id
+}
+
+var disclosureRE = regexp.MustCompile(`(?i)(#(ad|ads|sponsored|spon|paid|partner|partnership|collab|gifted)\b|\bad:|\[ad\]|\bsponsored\b|\bpaid partnership\b|\bin partnership with\b|\bpartnered with\b|\bthanks to @\w+ for sponsoring\b)`)
+
+// HasDisclosure reports whether the post text says it's paid.
+func HasDisclosure(text string) bool { return disclosureRE.MatchString(text) }
 
 // Totals sums up where the plan stands.
 type Totals struct {
@@ -80,6 +121,10 @@ type Totals struct {
 	Clicks                   int
 	Left                     float64 // budget minus committed
 	OverBudget               bool
+	LiveViews                int64   // views on posted creators' posts, last check
+	LivePosts                int     // posts with live numbers
+	LiveCPM                  float64 // fees of those creators per 1,000 real views
+	Undisclosed              int     // live posts with no #ad or similar
 }
 
 func (p *Plan) Totals() Totals {
@@ -102,6 +147,21 @@ func (p *Plan) Totals() Totals {
 		if c.Status == Paid {
 			t.Paid += c.Fee
 		}
+	}
+	var liveFees float64
+	for _, c := range p.Creators {
+		if c.Status == Dropped || c.Live == nil || c.Live.Missing {
+			continue
+		}
+		t.LivePosts++
+		t.LiveViews += c.Live.Views
+		liveFees += c.Fee
+		if !c.Live.Disclosed {
+			t.Undisclosed++
+		}
+	}
+	if t.LiveViews > 0 && liveFees > 0 {
+		t.LiveCPM = liveFees / float64(t.LiveViews) * 1000
 	}
 	if t.ExpectedViews > 0 && t.Committed > 0 {
 		t.CPM = t.Committed / float64(t.ExpectedViews) * 1000

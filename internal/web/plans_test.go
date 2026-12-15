@@ -1,6 +1,8 @@
 package web
 
 import (
+	"amplifly/internal/finder"
+	"context"
 	"io"
 	"net/http"
 	"net/url"
@@ -79,5 +81,61 @@ func TestCampaignWorkspaceAndTrackingLink(t *testing.T) {
 	do("POST", loc+"/delete", url.Values{}, "42")
 	if r := do("GET", "/go/"+code, nil, ""); r.StatusCode != http.StatusNotFound {
 		t.Fatal("tracking link survived delete")
+	}
+}
+
+type lookupFinder struct{ fakeFinder }
+
+func (lookupFinder) Tweets(_ context.Context, ids []string) ([]finder.Post, error) {
+	var out []finder.Post
+	for _, id := range ids {
+		if id == "1234567890" {
+			out = append(out, finder.Post{ID: id, Text: "Ledgerly does my books now", Views: 9000, Likes: 120})
+		}
+	}
+	return out, nil
+}
+
+func TestCheckPostsAndScorecards(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.Finder = lookupFinder{}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	do := func(method, path string, form url.Values) *http.Response {
+		var body io.Reader
+		if form != nil {
+			body = strings.NewReader(form.Encode())
+		}
+		req, _ := http.NewRequest(method, app.URL+path, body)
+		if form != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Origin", "http://app.test")
+		}
+		req.AddCookie(testSession(s, "42"))
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	loc := do("POST", "/app/plans", url.Values{"name": {"Launch"}}).Header.Get("Location")
+	do("POST", loc+"/add", url.Values{"handle": {"devguy"}})
+	do("POST", loc+"/c/devguy", url.Values{"status": {"agreed"}, "fee": {"90"}, "post_url": {"https://x.com/devguy/status/1234567890"}})
+	if r := do("POST", loc+"/check", url.Values{}); !strings.HasSuffix(r.Header.Get("Location"), "checked=1") {
+		t.Fatalf("check: %d %s", r.StatusCode, r.Header.Get("Location"))
+	}
+	if r := do("POST", loc+"/check", url.Values{}); !strings.HasSuffix(r.Header.Get("Location"), "checked=wait") {
+		t.Fatalf("second check not rate limited: %s", r.Header.Get("Location"))
+	}
+	b, _ := io.ReadAll(do("GET", loc, nil).Body)
+	page := string(b)
+	for _, want := range []string{"9,000 views", "without #ad", "$10.00"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("plan page missing %q", want)
+		}
+	}
+	b, _ = io.ReadAll(do("GET", "/app/scorecards", nil).Body)
+	if !strings.Contains(string(b), "@devguy") || !strings.Contains(string(b), "Not enough data") && !strings.Contains(string(b), "Book again") && !strings.Contains(string(b), "Maybe") {
+		t.Fatalf("scorecards page: %s", b)
 	}
 }

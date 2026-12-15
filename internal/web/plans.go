@@ -206,6 +206,12 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 	"compact": numfmt.Compact,
 	"money":   func(f float64) string { return "$" + numfmt.Int(int64(f+0.5)) },
 	"neg":     func(f float64) float64 { return -f },
+	"cpm": func(fee float64, views int64) float64 {
+		if views <= 0 {
+			return 0
+		}
+		return fee / float64(views) * 1000
+	},
 }).Parse(layoutTop + `
 <section style="padding-top:10px">
 {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
@@ -221,6 +227,14 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 <div><b>{{if .T.CPM}}${{printf "%.2f" .T.CPM}}{{else}}–{{end}}</b><span>per 1,000 views</span></div>
 <div><b>{{.T.Clicks}}</b><span>link clicks</span></div>
 </div>
+{{if .T.LivePosts}}<div class="pstats live">
+<div><b>{{.T.LivePosts}}</b><span>posts live</span></div>
+<div><b>{{compact .T.LiveViews}}</b><span>real views so far</span></div>
+<div><b>{{if .T.LiveCPM}}${{printf "%.2f" .T.LiveCPM}}{{else}}–{{end}}</b><span>real cost per 1,000 views</span></div>
+<div><b>{{.T.Undisclosed}}</b><span>without #ad</span></div>
+</div>{{end}}
+{{if .CanCheck}}<form method="post" action="/p/{{.P.ID}}/check" style="margin:6px 0 0"><button class="btn small">Check posts now</button> <span class="sub">{{with .Checked}}Last checked {{.}}.{{else}}Pulls live views and likes for every posted creator, and checks each post says it's an ad.{{end}}</span></form>{{end}}
+{{if .T.Undisclosed}}<p class="fflag">⚠ {{.T.Undisclosed}} sponsored post{{if gt .T.Undisclosed 1}}s don't{{else}} doesn't{{end}} say it's paid (#ad, "sponsored" or X's paid-partnership label). Ask the creator to add it: undisclosed ads break X's rules and FTC/ASA guidelines. X's own label isn't visible to us, so check the post if they used it.</p>{{end}}
 {{if .T.OverBudget}}<p class="fflag">⚠ Agreed fees are {{money (neg .T.Left)}} over budget.</p>{{end}}
 
 <div class="card" style="margin:16px 0"><h3>Creators</h3>
@@ -229,9 +243,10 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 <details class="pc"{{if eq $.Open $c.Handle}} open{{end}}><summary>
 <span class="pcname">{{if $c.Avatar}}<img src="{{$c.Avatar}}" alt="" width="32" height="32">{{end}}<b>@{{$c.Handle}}</b></span>
 <span class="pill s-{{$c.Status}}">{{$c.Status}}</span>
-<span class="sub">{{if $c.MedianViews}}{{compact $c.MedianViews}} views{{end}}{{if $c.Fee}} · {{money $c.Fee}}{{else if $c.PriceHigh}} · fair ${{$c.PriceLow}}–{{$c.PriceHigh}}{{end}}{{if $c.Clicks}} · {{$c.Clicks}} clicks{{end}}</span>
+<span class="sub">{{with $c.Live}}{{if .Missing}}post not found{{else}}<b>{{compact .Views}} views</b>{{if $c.VsUsual}} ({{printf "%.1f" $c.VsUsual}}× usual){{end}}{{if not .Disclosed}} · ⚠ no #ad{{end}}{{end}} · {{else}}{{end}}{{if $c.MedianViews}}{{compact $c.MedianViews}} typical views{{end}}{{if $c.Fee}} · {{money $c.Fee}}{{else if $c.PriceHigh}} · fair ${{$c.PriceLow}}–{{$c.PriceHigh}}{{end}}{{if $c.Clicks}} · {{$c.Clicks}} clicks{{end}}</span>
 </summary>
 {{range $c.Flags}}<p class="fflag">⚠ {{.}}</p>{{end}}
+{{with $c.Live}}{{if not .Missing}}<p class="sub">Their post: {{compact .Views}} views · {{.Likes}} likes · {{.Replies}} replies · {{.Reposts}} reposts{{if .Quotes}} · {{.Quotes}} quotes{{end}}{{if $c.Fee}}{{if .Views}} · ${{printf "%.2f" (cpm $c.Fee .Views)}} per 1,000 views{{end}}{{end}}. <a href="{{$c.PostURL}}" rel="noopener" target="_blank">Open post</a></p>{{else}}<p class="fflag">⚠ We couldn't find their post. It may be deleted or the account is private.</p>{{end}}{{end}}
 <form method="post" action="/p/{{$.P.ID}}/c/{{$c.Handle}}">
 <div style="display:flex;gap:10px;flex-wrap:wrap">
 <div style="flex:1;min-width:130px"><label>Status</label><select name="status">{{range $.Statuses}}<option value="{{.Key}}"{{if eq .Key $c.Status}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
@@ -270,6 +285,7 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 
 <form method="post" action="/p/{{.P.ID}}/delete" style="margin:24px 0" onsubmit="return confirm('Delete this campaign? Its tracking links stop working.')"><button class="btn ghost small">Delete campaign</button></form>
 <style>.pstats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:14px 0}.pstats div{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.pstats.live{grid-template-columns:repeat(4,minmax(0,1fr))}.pstats.live div{background:#f2fbf5}
 .pstats b{display:block;font-size:18px}.pstats span{font-size:12px;color:#536471}
 .pc{border-top:1px solid var(--line);padding:10px 0}.pc summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}.pc summary::-webkit-details-marker{display:none}
 .pcname{display:flex;gap:8px;align-items:center}.pcname img{border-radius:50%}
@@ -298,10 +314,26 @@ func (s *Server) viewPlan(w http.ResponseWriter, r *http.Request, u model.User) 
 		Open     string
 		HasLinks bool
 		CanTrack bool
+		CanCheck bool
+		Checked  string
 	}{pageData: s.data(r), P: p, CanTrack: s.canTrack(u.ID), T: p.Totals(), Statuses: plan.Statuses, Base: strings.TrimRight(s.Cfg.BaseURL, "/"),
 		Open: r.URL.Query().Get("open"), HasLinks: p.PostLinks() != ""}
 	for _, c := range p.Creators {
 		view.DMs = append(view.DMs, p.OutreachDM(c))
+	}
+	if _, ok := s.Finder.(finder.PostLookup); ok && len(postIDs(p)) > 0 && u.OwnerID == "" {
+		view.CanCheck = true
+	}
+	if !p.CheckedAt.IsZero() {
+		view.Checked = humanAgo(time.Since(p.CheckedAt))
+	}
+	switch r.URL.Query().Get("checked") {
+	case "1":
+		view.Notice = "Posts checked."
+	case "wait":
+		view.Notice = "Checked a few minutes ago. Try again in a little while."
+	case "fail":
+		view.Notice = "Couldn't check posts right now. Try again in a few minutes."
 	}
 	if n := r.URL.Query().Get("added"); n != "" {
 		view.Notice = "Added " + n + " creators. Open one to copy their outreach message and tracking link."

@@ -115,6 +115,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /app/algorithm", s.requireUser(s.algorithmPage))
 	mux.HandleFunc("GET /app/plans", s.requireUser(s.plansPage))
 	mux.HandleFunc("POST /app/plans", s.sameOrigin(s.requireUser(s.createPlan)))
+	mux.HandleFunc("POST /p/{id}/check", s.sameOrigin(s.requireUser(s.checkPlanPosts)))
+	mux.HandleFunc("GET /app/scorecards", s.requireUser(s.scorecardsPage))
 	mux.HandleFunc("GET /p/{id}", s.requireUser(s.viewPlan))
 	mux.HandleFunc("POST /p/{id}/brief", s.sameOrigin(s.requireUser(s.updateBrief)))
 	mux.HandleFunc("POST /p/{id}/add", s.sameOrigin(s.requireUser(s.addPlanCreator)))

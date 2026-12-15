@@ -127,3 +127,50 @@ func (s MonidSource) UserPosts(ctx context.Context, handle string) ([]Post, erro
 	}
 	return out, nil
 }
+
+// Tweets looks up to 100 posts by ID (twitterdata.io, $0.00025 a call).
+func (s MonidSource) Tweets(ctx context.Context, ids []string) ([]Post, error) {
+	var out []Post
+	for len(ids) > 0 {
+		n := len(ids)
+		if n > 100 {
+			n = 100
+		}
+		var r struct {
+			Data []struct {
+				ID        string `json:"tweet_id"`
+				Text      string `json:"text"`
+				URL       string `json:"url"`
+				CreatedAt int64  `json:"created_at"`
+				Author    struct {
+					Username string `json:"username"`
+					Name     string `json:"name"`
+					Avatar   string `json:"avatar"`
+				} `json:"author"`
+				Stats struct {
+					Views    int64 `json:"views"`
+					Likes    int64 `json:"likes"`
+					Reposts  int64 `json:"reposts"`
+					Replies  int64 `json:"replies"`
+					Quotes   int64 `json:"quotes"`
+					Bookmark int64 `json:"bookmarks"`
+				} `json:"stats"`
+			} `json:"data"`
+		}
+		in := map[string]any{"queryParams": map[string]any{"tweet_ids": ids[:n]}}
+		if err := s.C.Run(ctx, "twitterdata.io", "/tweets", in, 0.002, &r); err != nil {
+			return out, err
+		}
+		for _, t := range r.Data {
+			p := Post{ID: t.ID, URL: t.URL, Text: t.Text, Views: t.Stats.Views, Likes: t.Stats.Likes, Reposts: t.Stats.Reposts,
+				Replies: t.Stats.Replies, Quotes: t.Stats.Quotes, Bookmarks: t.Stats.Bookmark,
+				Author: Author{Handle: t.Author.Username, Name: t.Author.Name, Avatar: t.Author.Avatar}}
+			if t.CreatedAt > 0 {
+				p.Created = time.Unix(t.CreatedAt, 0)
+			}
+			out = append(out, p)
+		}
+		ids = ids[n:]
+	}
+	return out, nil
+}

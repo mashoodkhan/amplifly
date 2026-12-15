@@ -3,6 +3,7 @@ package plan
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTotalsDestinationAndDM(t *testing.T) {
@@ -55,5 +56,46 @@ func TestCleanLinkAndDate(t *testing.T) {
 	}
 	if CleanDate("2027-02-30") != "" || CleanDate("2027-01-12") != "2027-01-12" {
 		t.Fatal("date")
+	}
+}
+
+func TestDisclosureAndPostID(t *testing.T) {
+	for _, s := range []string{"Loving this tool #ad", "Sponsored by @x", "paid partnership with @ledgerly", "#Sponsored try it"} {
+		if !HasDisclosure(s) {
+			t.Errorf("missed disclosure in %q", s)
+		}
+	}
+	for _, s := range []string{"I love this adorable tool", "adding docs", "#adtech is wild"} {
+		if HasDisclosure(s) {
+			t.Errorf("false disclosure in %q", s)
+		}
+	}
+	c := Creator{PostURL: "https://x.com/a/status/12345?s=20"}
+	if c.PostID() != "12345" {
+		t.Fatalf("PostID = %q", c.PostID())
+	}
+}
+
+func TestScorecards(t *testing.T) {
+	now := time.Now()
+	p1 := &Plan{ID: "a", Name: "One", CreatedAt: now.Add(-48 * time.Hour), Creators: []Creator{
+		{Handle: "good", Status: Paid, Fee: 100, MedianViews: 10000, Live: &Live{Views: 12000, Disclosed: true}},
+		{Handle: "bad", Status: Posted, Fee: 300, MedianViews: 20000, Live: &Live{Views: 4000}},
+		{Handle: "talk", Status: Contacted},
+	}}
+	p2 := &Plan{ID: "b", Name: "Two", CreatedAt: now, Creators: []Creator{{Handle: "GOOD", Status: Agreed, Fee: 120}}}
+	sc := Scorecards([]*Plan{p2, p1})
+	if len(sc) != 2 {
+		t.Fatalf("want 2 scorecards, got %d", len(sc))
+	}
+	if sc[0].Handle != "good" || sc[0].Verdict != "Book again" || sc[0].Campaigns != 2 || sc[0].LastCampaign != "Two" {
+		t.Fatalf("good: %+v", sc[0])
+	}
+	if sc[1].Verdict != "Don't rebook" || sc[1].Undisclosed != 1 {
+		t.Fatalf("bad: %+v", sc[1])
+	}
+	tt := p1.Totals()
+	if tt.LiveViews != 16000 || tt.Undisclosed != 1 || tt.LivePosts != 2 {
+		t.Fatalf("totals: %+v", tt)
 	}
 }
