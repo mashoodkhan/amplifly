@@ -94,10 +94,10 @@ const pageHead = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><me
 <style>` + baseCSS + `</style></head><body class="{{.BodyClass}}">
 <header class="top"><div class="w"><nav>
 <a class="logo" href="/"><img src="/favicon.svg" alt="" width="30" height="30">{{.Product}}</a>
-<div class="navlinks"><a href="/creators" class="opt">For creators</a><a href="/brands" class="opt">For brands</a><a href="/#pricing" class="opt">Pricing</a>
+<div class="navlinks"><a href="/brands" class="opt">For brands</a><a href="/creators" class="opt">For creators</a><a href="/#pricing" class="opt">Pricing</a>
 {{if .User}}<a class="btn small cta" href="/app">Your reports</a>{{else}}<a class="btn small cta" href="/login">Sign in</a>{{end}}
 <details class="menu"><summary aria-label="Open menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>Menu</summary>
-<div class="menu-panel"><a href="/creators">For creators</a><a href="/brands">For brands</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a>{{if .CheckerOn}}<a href="/check">Check an account</a>{{end}}
+<div class="menu-panel"><a href="/brands">For brands</a><a href="/creators">For creators</a><a href="/#pricing">Pricing</a><a href="/sample">Sample report</a>{{if .CheckerOn}}<a href="/check">Check an account</a>{{end}}
 {{if .User}}<a class="btn" href="/app">Your reports</a>{{else}}<a class="btn" href="/login">Sign in</a>{{end}}</div></details></div>
 </nav></div></header>`
 
@@ -110,6 +110,19 @@ const layoutBottom = `</main>
 </body></html>`
 
 const pricingBlock = `
+<div class="plan agency" id="agency">
+  <div><span class="tag">For brands, startups and agencies</span><h3>Campaigns</h3><div class="price">Pay as you go</div><p class="sub small">No subscription. Buy credits, use them for any campaign or client. Credits last 12 months.</p></div>
+  <ul class="ticks"><li>Creator search: ranked shortlist with real reach, warnings and fair prices: <b>1 credit</b> (your first is free)</li><li>Campaign workspace, outreach messages and tracking links: <b>free</b></li><li>Launch report, every quote of your launch post measured: <b>{{.Rates.Launch}} credits</b> (up to {{.Rates.LaunchQuotes}} quotes)</li><li>Campaign report: <b>{{.Rates.Campaign}} credit</b> per creator post</li><li>Agencies: your logo and colours on every report, up to {{.Rates.Accounts}} client accounts with weekly reports at <b>{{.Rates.Weekly}} credits</b> a week</li></ul>
+  <div>{{if $.User}}{{if not $.User.OwnerID}}{{if eq $.User.Plan "agency"}}<a class="btn" href="/app">Agency mode is on</a>{{else}}<form method="post" action="/app/agency/start"><button class="btn">Switch on agency mode</button></form>{{end}}{{end}}
+    {{else}}<a class="btn" href="/auth/x/login?brand=1">Find creators free</a> <a class="btn ghost" href="/auth/x/login?agency=1">Start as an agency</a>{{end}}</div>
+</div>
+<div class="plan packs" id="credits">
+  <div><span class="tag">Credits</span><h3>Credit packs</h3><p class="sub small">Use them for creator searches, launch reports and campaign reports. A report that fails gives its credits back.</p></div>
+  <div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} credits</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a credit</span>
+    {{if $.User}}{{if and $.PacksOn (not $.User.OwnerID)}}<form method="post" action="/billing/credits"><button class="btn ghost small" name="pack" value="{{.Key}}">Buy {{.Credits}} credits</button></form>{{end}}
+    {{else}}<a class="btn ghost small" href="/auth/x/login">Sign in to buy</a>{{end}}</div>{{end}}</div>
+</div>
+<h3 class="for-creators">For creators: your weekly report</h3>
 <div class="plans">
   <div class="plan"><h3>Free</h3><div class="price">$0</div><p class="sub small">One report, to see what it can do</p>
     <ul class="ticks"><li>Your last 7 days, fully analysed</li><li>What worked and what to avoid</li><li>Charts and tone check</li><li class="no">Ready-to-post posts</li><li class="no">Weekly reports</li></ul>
@@ -132,18 +145,6 @@ const pricingBlock = `
       <button class="btn ghost small" name="interval" value="year" style="margin-top:8px">Pay yearly</button></form>{{end}}
     {{else}}<a class="btn{{if not .Popular}} ghost{{end}}" href="/auth/x/login?plan={{.Key}}">Start with {{.Name}}</a>{{end}}
   </div>{{end}}
-</div>
-<div class="plan agency" id="agency">
-  <div><span class="tag">For agencies and brand teams</span><h3>Agency</h3><div class="price">Pay as you go</div><p class="sub small">No subscription. Buy credits, use them for any client. Credits last 12 months.</p></div>
-  <ul class="ticks"><li>Weekly report + 14 ready posts for a client account: <b>{{.Rates.Weekly}} credits</b> a week</li><li>Launch report, every quote of your launch post measured: <b>{{.Rates.Launch}} credits</b> (up to {{.Rates.LaunchQuotes}} quotes)</li><li>Campaign report: <b>{{.Rates.Campaign}} credit</b> per creator post</li><li>Up to {{.Rates.Accounts}} client accounts, your logo and colours on every report</li><li>X algorithm rules and updates, with an email when X changes it</li></ul>
-  <div>{{if $.User}}{{if not $.User.OwnerID}}{{if eq $.User.Plan "agency"}}<a class="btn" href="/app">Agency mode is on</a>{{else}}<form method="post" action="/app/agency/start"><button class="btn">Switch on agency mode</button></form>{{end}}{{end}}
-    {{else}}<a class="btn" href="/auth/x/login?agency=1">Start as an agency</a>{{end}}</div>
-</div>
-<div class="plan packs" id="credits">
-  <div><span class="tag">Credits</span><h3>Credit packs</h3><p class="sub small">For agencies, and for anyone who wants a launch or campaign report. A report that fails gives its credits back.</p></div>
-  <div class="packrow">{{range .Packs}}<div class="pack"><b>{{.Credits}} credits</b><div class="price">${{.PriceUSD}}</div><span class="sub small">{{.PerCredit}} a credit</span>
-    {{if $.User}}{{if and $.PacksOn (not $.User.OwnerID)}}<form method="post" action="/billing/credits"><button class="btn ghost small" name="pack" value="{{.Key}}">Buy {{.Credits}} credits</button></form>{{end}}
-    {{else}}<a class="btn ghost small" href="/auth/x/login">Sign in to buy</a>{{end}}</div>{{end}}</div>
 </div>`
 
 // Landing-only styles.
@@ -213,6 +214,11 @@ const homeCSS = `<style>
 .days{display:flex;gap:6px;font-size:11px;color:var(--sub);margin-bottom:14px}.days span{flex:1;text-align:center}
 .r-post{background:var(--fog);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
 .r-post p{margin:0 0 4px;line-height:1.4}.r-post span{color:var(--sub);font-size:12px}
+.sl-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;font-size:13.5px;padding:9px 0;border-top:1px solid var(--line)}
+.sl-row span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl-row em{font-style:normal;font-weight:800}.sl-row.warn span,.sl-row.warn em{color:#b54708}
+.for-creators{margin:34px 0 12px;font-size:20px}
+.creators-note{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1.5px solid var(--line);border-radius:16px;padding:22px;margin:10px 0 40px;background:#fff}
+.creators-note h3{margin:0 0 4px}.creators-note p{margin:0;max-width:60ch}
 .r-do{font-size:13.5px;line-height:1.45}.r-do p{margin:0 0 6px;padding-left:18px;position:relative}
 .r-do .y:before{content:"✓";position:absolute;left:0;color:var(--up);font-weight:800}
 .r-do .n:before{content:"×";position:absolute;left:1px;color:var(--down);font-weight:800}
@@ -289,50 +295,54 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 <div class="w">
   <div class="hero-copy">
     {{with .Notice}}<div class="notice">{{.}}</div>{{end}}
-    <h1>We help creators and brands grow with analytics.</h1>
-    <p class="lede">Every Friday, {{.Product}} reads your posts and replies, then sends a report with your real numbers, why your best posts worked, what to stop doing and what to post next.</p>
-    <div class="ctas"><a class="btn" href="/auth/x/login">Get my free report</a><a class="btn ghost" href="/sample">See a sample report</a></div>
-    <p class="fine">Starting with X, more platforms soon. Read-only: we never post anything for you.</p>
+    <h1>Run X creator campaigns that actually pay off.</h1>
+    <p class="lede">Find creators with real reach in your niche, pay a fair price, track every post and click, and know exactly who to book again. Built for SaaS and startup launches on X.</p>
+    <div class="ctas"><a class="btn" href="/auth/x/login?brand=1">Find creators free</a><a class="btn ghost" href="/brands">How it works</a></div>
+    <p class="fine">Your first creator search is free. No subscription: pay per campaign with credits.</p>
   </div>
   <div class="stack" aria-hidden="true">
-    <div class="chip c1"><i>▲</i>46% impressions</div>
-    <div class="chip c2"><i class="g">+</i>375 new followers</div>
-    <div class="chip c3"><i class="k">★</i>Best post: 48.2k views</div>
-    <div class="sheet back2"><span class="stub">Nov 5 – Nov 11</span></div>
-    <div class="sheet back1"><span class="stub">Nov 12 – Nov 18</span></div>
+    <div class="chip c1"><i>▲</i>3.1× views per $</div>
+    <div class="chip c2"><i class="g">✓</i>12 creators vetted</div>
+    <div class="chip c3"><i class="k">!</i>2 fake-reach accounts flagged</div>
+    <div class="sheet back2"><span class="stub">Launch report</span></div>
+    <div class="sheet back1"><span class="stub">Campaign</span></div>
     <div class="sheet front">
-      <div class="r-head"><div><b>Your week</b><span>@sample_creator</span></div><span>Nov 19 – Nov 25</span></div>
-      <div class="r-big"><span class="mark" data-count="254.7" data-suffix="k">254.7k</span><small>▲ 46%</small></div>
-      <div class="r-label">impressions, compared with last week</div>
-      <div class="r-row"><div><b>3.8%</b>engagement</div><div><b>1,275</b>profile clicks</div><div><b>+375</b>followers</div></div>
-      <div class="bars"><i style="height:100%"></i><i style="height:59%"></i><i style="height:48%"></i><i class="lo" style="height:15%"></i><i style="height:54%"></i><i class="lo" style="height:14%"></i><i style="height:49%"></i></div>
-      <div class="days"><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span></div>
-      <div class="r-post"><p>kubernetes explained to my mom: pods = tiffin boxes, nodes = the delivery guys…</p><span>Best post: 48,210 impressions, 451 bookmarks</span></div>
-      <div class="r-do"><p class="y">Post more images. They averaged 32,873 impressions, text 12,403.</p><p class="n">Skip "great thread!" replies. 26 of them got almost no reach.</p></div>
+      <div class="r-head"><div><b>Creator shortlist</b><span>ai coding tools</span></div><span>20 creators</span></div>
+      <div class="sl-row"><b>@devsarah</b><span>18.4k typical views</span><em>$110–275</em></div>
+      <div class="sl-row"><b>@buildwithraj</b><span>9.2k typical views</span><em>$55–140</em></div>
+      <div class="sl-row"><b>@aitoolsdaily</b><span>6.1k typical views</span><em>$35–90</em></div>
+      <div class="sl-row warn"><b>@growthguru</b><span>⚠ posts reach 0.4% of 210k followers</span><em>skip</em></div>
+      <div class="r-label" style="margin-top:12px">Fair price = their real views × $6–15 per 1,000</div>
+      <div class="r-do"><p class="y">@devsarah: 4 posts on AI coding this month, 3.9% engagement.</p><p class="n">@growthguru: last sponsored post got under half their usual views.</p></div>
     </div>
   </div>
 </div></section>
 
 <div class="ticker" aria-hidden="true"><div class="track">
-  {{range $i := .TickerTimes}}<span>Threads got <b>2.3×</b> more reach than single posts</span><span>8 PM posts averaged <b>29.8k</b> impressions</span><span>Replies to one account brought <b>157</b> profile clicks</span><span>Image posts beat text by <b>2.6×</b></span><span><b>26</b> generic replies flagged</span><span>Bookmarks up <b>41%</b> on how-to posts</span><span>Best day: <b>Thursday</b></span>{{end}}
+  {{range $i := .TickerTimes}}<span><b>20</b> vetted creators in 2 minutes</span><span>Fair price from <b>real views</b>, not followers</span><span>Bought-follower accounts <b>flagged</b></span><span>A tracking link per creator</span><span>Every quote of your launch <b>measured</b></span><span>Who to <b>book again</b>, and at what price</span>{{end}}
 </div></div>
 
 <div class="w"><section class="inside">
-  <div class="intro"><h2>A report you can actually act on.</h2><p class="lede sub">No dashboards to dig through. Every Friday you get the few things that matter, in plain words, with the numbers to back them up.</p></div>
+  <div class="intro"><h2>Everything an agency does, without the agency.</h2><p class="lede sub">Most X campaigns waste money on big accounts that don't deliver. {{.Product}} picks creators by what their posts really get, keeps the whole campaign in one place, and shows you what you got for every dollar.</p></div>
   <div class="rows">
-    <div class="rowi"><h3>Numbers your analytics won't show</h3><p>Your hit rate, how save-worthy and shareable your posts are, and how many replies it takes to match one post.</p><span class="proof">41.7% hit rate</span></div>
-    <div class="rowi"><h3>Why your best posts worked</h3><p>Your top and bottom posts side by side, with the reason each one landed or didn't.</p><span class="proof">48,210 impressions</span></div>
-    <div class="rowi"><h3>What format and time work for you</h3><p>Images or text, threads or single posts, mornings or nights, based on your own results.</p><span class="proof">Images: 32.9k avg</span></div>
-    <div class="rowi"><h3>Which replies bring people back</h3><p>See which accounts your replies actually pull profile clicks from, and which waste your time.</p><span class="proof">157 profile clicks</span></div>
-    <div class="rowi"><h3>A tone check</h3><p>Flags generic, copy-paste or AI-sounding replies before they cost you followers.</p><span class="proof">26 generic replies</span></div>
-    <div class="rowi"><h3>What to post next week</h3><p>Clear do and stop lists, plus ready-to-post posts in your voice, 2 a day at your best times.</p><span class="proof">14 posts</span></div>
+    <div class="rowi"><h3>Find creators in your niche</h3><p>Type a few keywords. We search X for people posting about it and rank them by real reach, engagement, how often they post and how well they fit.</p><span class="proof">20 in 2 min</span></div>
+    <div class="rowi"><h3>Spot fake reach before you pay</h3><p>Warnings for posts that reach almost none of their followers, engagement groups, brand-new accounts and sponsored posts that flopped.</p><span class="proof">⚠ flagged</span></div>
+    <div class="rowi"><h3>Know what to pay</h3><p>A fair price for each creator from their typical views, so you stop overpaying for follower counts.</p><span class="proof">$110–275</span></div>
+    <div class="rowi"><h3>Run the campaign in one place</h3><p>Brief, budget, who you've contacted, what you agreed, outreach messages ready to send, and a tracking link for every creator.</p><span class="proof">1 workspace</span></div>
+    <div class="rowi"><h3>Measure every post and every quote</h3><p>Real views, replies, quotes and clicks per creator, compared with their usual reach, plus how much extra reach quotes added to your launch post.</p><span class="proof">$/1k views</span></div>
+    <div class="rowi"><h3>Know who to book again</h3><p>Cost per 1,000 real views for each creator and who over-delivered, in a report you can share with your team or client.</p><span class="proof">rebook ✓</span></div>
   </div>
 </section></div>
 
 <div class="w"><section class="steps" aria-label="How it works">
-  <div class="step"><span class="n">1</span><h3>Sign in</h3><p>Connect your account with read-only access. Takes ten seconds.</p></div>
-  <div class="step"><span class="n">2</span><h3>Get your first report</h3><p>A full report on your last 7 days, ready in about a minute. Free.</p></div>
-  <div class="step"><span class="n">3</span><h3>Then every Friday</h3><p>A new report lands in your inbox at 9 AM, covering Thursday to Wednesday.</p></div>
+  <div class="step"><span class="n">1</span><h3>Find</h3><p>Enter your niche. Get a ranked shortlist with real reach, warnings and fair prices. The first one is free.</p></div>
+  <div class="step"><span class="n">2</span><h3>Run</h3><p>Pick creators into a campaign, send the outreach messages, track agreements, fees and clicks.</p></div>
+  <div class="step"><span class="n">3</span><h3>Measure</h3><p>After launch, see what every creator really delivered and who's worth booking again.</p></div>
+</section></div>
+
+<div class="w"><section class="creators-note">
+  <div><h3>Are you a creator?</h3><p class="sub">Get a free report on your last 7 days, then every Friday: your real numbers, what worked and what didn't. Read-only, we never post for you.</p></div>
+  <a class="btn ghost" href="/auth/x/login">Get my free report</a>
 </section></div>
 
 <section class="truth"><div class="w">
@@ -347,6 +357,9 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 <div class="w"><section class="faq">
   <div><h2>Questions</h2><p class="sub">Something else? <a href="mailto:{{.Support}}">Email us</a>.</p></div>
   <div>
+    <details><summary>How do you find creators?</summary><p>We search public X posts for your keywords, then read each candidate's latest posts. Creators are ranked by the views their own posts really get, engagement, how often they post and how much they post about your niche. Replies, reposts and pinned posts are left out so the numbers aren't padded.</p></details>
+    <details><summary>Do you message creators for me?</summary><p>No. X doesn't allow automated DMs, and accounts get limited for them. We write the outreach message for each creator; you send it yourself in one tap.</p></details>
+    <details><summary>How is the fair price worked out?</summary><p>From the creator's typical views, not their follower count: about $6 to $15 for every 1,000 views their posts usually get. Use it as a starting point for the deal.</p></details>
     <details><summary>Can it post or do anything on my account?</summary><p>No. We only ask for read access to your posts and profile. We can't post, like, follow or send messages.</p></details>
     <details><summary>Do you track X algorithm changes?</summary><p>Yes. X publishes its ranking code, and we check it twice a day. Creator and Agency reports show how X ranks posts and the latest change, and you get an email when X updates it. The ready posts are written to suit those rules.</p></details>
     <details><summary>Why don't you auto-post the ready posts for me?</summary><p>Because it's risky for your account. X's rules ban automated replies and mass posting, and accounts can be limited for them. You post each one yourself in two taps, so you can change anything and stay around to reply, which helps a post reach more people.</p></details>
@@ -371,5 +384,5 @@ var landingTmpl = template.Must(template.New("landing").Parse(pageHead + homeCSS
 })();
 </script>
 
-<section class="last"><div class="w"><h2>Your first report is free.</h2><a class="btn" href="/auth/x/login">Get my free report</a></div></section>
+<section class="last"><div class="w"><h2>Your first creator search is free.</h2><a class="btn" href="/auth/x/login?brand=1">Find creators</a></div></section>
 ` + layoutBottom))

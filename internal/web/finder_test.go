@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -79,5 +80,12 @@ func TestFinderFreeThenCreditsAndOwnerOnly(t *testing.T) {
 	req.AddCookie(testSession(s, "42"))
 	if r, _ := c.Do(req); r.Header.Get("Content-Type") != "text/csv; charset=utf-8" {
 		t.Fatal("csv")
+	}
+}
+
+func TestBrandLoginPlan(t *testing.T) {
+	r := httptest.NewRequest("GET", "/auth/x/login?brand=1", nil)
+	if got := loginPlan(r); got != "brand" {
+		t.Fatalf("loginPlan = %q, want brand", got)
 	}
 }

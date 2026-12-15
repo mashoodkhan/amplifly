@@ -61,26 +61,26 @@ var creatorsTmpl = template.Must(template.New("creators").Parse(pageHead + audie
 
 var brandsTmpl = template.Must(template.New("brands").Parse(pageHead + audienceCSS + `
 <section class="aud-hero"><div class="w">
-  <span class="aud-tag">For brands and agencies</span>
-  <h1>See which creators actually moved the needle.</h1>
-  <p class="lede">Paste the links to your creators' posts. {{.Product}} shows what each post really did against that creator's usual reach, what people said, who's worth booking again and what a fair price looks like.</p>
-  <div class="ctas"><a class="btn" href="/app/campaigns">Make a campaign report</a><a class="btn ghost" href="/#pricing">See pricing</a></div>
+  <span class="aud-tag">For SaaS, startups and agencies</span>
+  <h1>Your X launch, run like an agency would. Without the agency fee.</h1>
+  <p class="lede">Find creators with real reach, pay them a fair price, track every post and click, and know exactly who to book again. One place, pay per use.</p>
+  <div class="ctas"><a class="btn" href="/auth/x/login?brand=1">Find creators free</a><a class="btn ghost" href="/#pricing">See pricing</a></div>
 </div></section>
 <main class="w page">
 <div class="flow">
-  <div class="feat"><h3>Paste your campaign posts</h3><p>One link per line, with what you paid if you want costs. Up to 20 posts per report.</p></div>
-  <div class="feat"><h3>See the real result</h3><p>Views and engagement for each post, compared with that creator's usual posts, so a flop can't hide behind a big follower count.</p></div>
-  <div class="feat"><h3>Worth booking again?</h3><p>A clear yes, maybe or no for every creator, with the numbers behind it.</p></div>
-  <div class="feat"><h3>Know what to pay</h3><p>Cost per 1,000 views for each creator and a fair price for next time.</p></div>
+  <div class="feat"><h3>1. Find creators</h3><p>Type your niche. We search X, read each candidate's latest posts, and rank them by real views, engagement, consistency and fit. About 2 minutes.</p></div>
+  <div class="feat"><h3>2. Vet and price</h3><p>Warnings for bought followers, engagement groups and sponsored posts that flopped, and a fair price from their typical views.</p></div>
+  <div class="feat"><h3>3. Run the campaign</h3><p>Brief and budget, outreach messages ready to send, deal status and fees, and a tracking link for each creator with clicks counted.</p></div>
+  <div class="feat"><h3>4. Measure and rebook</h3><p>Each creator's real result against their usual reach, what people said, cost per 1,000 views, and who's worth booking again.</p></div>
 </div>
 <div class="feats" style="grid-template-columns:repeat(3,1fr)">
-  <div class="feat"><div class="ic">` + icVoice + `</div><h3>What people said</h3><p>Replies and quote posts read for you: positive or negative, who said they'd buy, and the questions people kept asking.</p></div>
-  <div class="feat"><div class="ic">` + icCheck + `</div><h3>Your brand on it</h3><p>On Agency, reports carry your logo and colours, so you can send them to clients as your own.</p></div>
-  <div class="feat"><div class="ic">` + icChart + `</div><h3>Numbers you can trust</h3><p>Every number comes from X and is counted by us. AI only reads the comments; it never makes up a figure.</p></div>
+  <div class="feat"><div class="ic">` + icVoice + `</div><h3>Launch reports</h3><p>Paste your launch post: every quote measured, who carried it, and how much extra reach quotes added.</p></div>
+  <div class="feat"><div class="ic">` + icCheck + `</div><h3>For agencies</h3><p>Your logo and colours on every report, client accounts with weekly reports, and pay-as-you-go credits across clients.</p></div>
+  <div class="feat"><div class="ic">` + icChart + `</div><h3>Numbers you can trust</h3><p>Every number comes from public X data and is counted by code. AI only writes words; it never makes up a figure.</p></div>
 </div>
-<div class="band"><div><h2>Pay per post, or get posts every month.</h2><p>No subscription needed: credits from {{.PerCredit}} a post, valid 12 months. Or Agency: {{.AgencyPosts}} creator posts a month, launch reports that measure every quote of your launch post, your branding, and weekly reports for up to {{.Agency.L.Accounts}} accounts.</p></div>
+<div class="band"><div><h2>No subscription. Pay per use.</h2><p>Your first creator search is free. After that: credits from {{.PerCredit}}, valid 12 months. A shortlist is 1 credit, a launch report 3, a campaign report 1 per creator post. Campaign workspaces and outreach messages are free.</p></div>
 <a class="btn" href="/#pricing">See pricing</a></div>
-<p class="sub">Views, likes, replies, reposts, quotes and saves are public on X, so creators don't need to connect anything. Link clicks and sales aren't public, so they're not in the report. Replies can only be read for posts from the last 7 days.</p>
+<p class="sub">We never post or send messages for you: X doesn't allow automated DMs, so you send outreach yourself in one tap. Creators don't need to connect anything.</p>
 </main>` + layoutBottom))
 
 func (s *Server) creators(w http.ResponseWriter, r *http.Request) {

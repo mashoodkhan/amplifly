@@ -239,6 +239,9 @@ func loginPlan(r *http.Request) string {
 	if r.URL.Query().Get("agency") == "1" {
 		return "agency"
 	}
+	if r.URL.Query().Get("brand") == "1" {
+		return "brand"
+	}
 	return r.URL.Query().Get("plan")
 }
 

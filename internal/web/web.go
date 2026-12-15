@@ -363,6 +363,11 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 			s.Store.UpsertUser(u)
 		}
 		next = "/app?agency=on"
+	} else if pl.plan == "brand" {
+		// Came to run campaigns: straight to creator search, and no free
+		// personal report (it costs us X reads they didn't ask for).
+		http.Redirect(w, r, "/app/finder", http.StatusSeeOther)
+		return
 	} else if pl.plan != "" {
 		next = "/app?upgrade=" + url.QueryEscape(pl.plan)
 	}
