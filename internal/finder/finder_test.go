@@ -83,7 +83,7 @@ func TestQueryAndKeywords(t *testing.T) {
 	if q := Query("ai agents", "en"); q != `"ai agents" -filter:replies -filter:retweets min_faves:10 lang:en` {
 		t.Fatal(q)
 	}
-	if k := ParseKeywords("devops, Devops, kubernetes\nai agents,x,llm,rag,mcp,evals"); len(k) != 5 || k[2] != "ai agents" {
+	if k := ParseKeywords("devops, Devops, kubernetes\nai agents,x,llm,rag,mcp,evals,a1,b2,c3"); len(k) != 8 || k[2] != "ai agents" {
 		t.Fatalf("%q", k)
 	}
 	if roundPrice(87) != 85 || roundPrice(143) != 140 || roundPrice(1234) != 1250 || roundPrice(1) != 5 {
@@ -99,15 +99,15 @@ func TestFitSettleAndPrice(t *testing.T) {
 	if Matches("said it again", []string{"ai"}) || !Matches("new AI model out", []string{"ai"}) {
 		t.Fatal("whole-word matching wrong")
 	}
-	// Off-topic account found by one lucky post is dropped.
+	// An account with one lucky post is only a marked close match.
 	off := posts("off", 10000, 5000, 5000, 5000, 5000, 5000)
 	for i := range off {
 		off[i].Text = "career tips"
 	}
 	off[0].Text = "ai agents are wild"
 	src := fakeSrc{search: map[string][]Post{"ai agents": {off[0]}}, users: map[string][]Post{"off": off}}
-	if got, _, _ := Run(context.Background(), src, Request{Keywords: []string{"ai agents"}}, now); len(got) != 0 {
-		t.Fatalf("off-topic creator kept: %+v", got)
+	if got, _, _ := Run(context.Background(), src, Request{Keywords: []string{"ai agents"}}, now); len(got) != 1 || !got[0].Close {
+		t.Fatalf("close match not marked: %+v", got)
 	}
 	// A post from an hour ago doesn't drag typical views down.
 	ps := posts("s", 10000, 2000, 2000, 2000, 2000, 2000)
@@ -118,5 +118,35 @@ func TestFitSettleAndPrice(t *testing.T) {
 	}
 	if roundPrice(0.5*6) == 0 {
 		t.Fatal("price zero")
+	}
+}
+
+func TestSizeAndCloseMatchesFillLast(t *testing.T) {
+	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	users := map[string][]Post{}
+	var hits []Post
+	for i := 0; i < 15; i++ {
+		h := fmt.Sprintf("s%d", i)
+		ps := posts(h, 10000, 3000, 3000, 3000, 3000, 3000)
+		if i >= 10 { // last five: only one post on topic
+			for j := 1; j < len(ps); j++ {
+				ps[j].Text = "weekend photos"
+			}
+		}
+		users[h] = ps
+		hits = append(hits, ps[0])
+	}
+	src := fakeSrc{search: map[string][]Post{"ai agents": hits}, users: users}
+	got, _, err := Run(context.Background(), src, Request{Keywords: []string{"ai agents"}, Size: 12}, now)
+	if err != nil || len(got) != 12 {
+		t.Fatalf("want 12, got %d (%v)", len(got), err)
+	}
+	for i, c := range got {
+		if (i < 10) == c.Close {
+			t.Fatalf("strong matches must come first: #%d close=%v", i, c.Close)
+		}
+	}
+	if (Request{Size: 500}).Want() != MaxSize || (Request{}).Want() != ShortlistSize {
+		t.Fatal("Want bounds")
 	}
 }

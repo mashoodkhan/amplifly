@@ -139,6 +139,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /app/finder", s.sameOrigin(s.requireUser(s.createShortlist)))
 	mux.HandleFunc("GET /f/{id}", s.requireUser(s.viewShortlist))
 	mux.HandleFunc("GET /f/{id}/progress", s.requireUser(s.shortlistProgress))
+	mux.HandleFunc("POST /app/finder/suggest", s.sameOrigin(s.requireUser(s.suggestKeywords)))
 	mux.HandleFunc("POST /f/{id}/delete", s.sameOrigin(s.requireUser(s.deleteShortlist)))
 	mux.HandleFunc("GET /app/launches", s.requireUser(s.launchesPage))
 	mux.HandleFunc("POST /app/launches", s.sameOrigin(s.requireUser(s.createLaunch)))

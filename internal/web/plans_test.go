@@ -177,3 +177,7 @@ func TestAIBrief(t *testing.T) {
 		t.Fatalf("plan: %+v", p)
 	}
 }
+
+func (fakeBriefs) SuggestKeywords(_ context.Context, p string) ([]string, error) {
+	return []string{"ai code review", "coderabbit", "cursor", "claude code", "pull request"}, nil
+}

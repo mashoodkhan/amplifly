@@ -124,3 +124,54 @@ func clip(s string, n int) string {
 	}
 	return s
 }
+
+// KeywordSuggester suggests X search keywords for finding creators.
+type KeywordSuggester interface {
+	SuggestKeywords(ctx context.Context, product string) ([]string, error)
+}
+
+// SuggestKeywords asks for phrases that creators in the product's niche
+// actually write in their posts.
+func (g Grok) SuggestKeywords(ctx context.Context, product string) ([]string, error) {
+	sys := "You help a brand find creators on X (Twitter) to sponsor. Given a product description, suggest 8 search keywords that " +
+		"creators who talk to this product's buyers actually write in their posts. Mix: 3 short phrases for the category or use case " +
+		"(2 to 3 words), 3 names of popular tools or competitors those people already use and post about, and 2 phrases for the problem it solves. " +
+		"Lowercase. No hashtags, no single generic words like ai, tech, startup, saas, coding. Never the product's own name. " +
+		`Return JSON only: {"keywords":["...", "..."]}`
+	text, _, err := g.C.ChatJSON(ctx, []grok.Message{{Role: "system", Content: sys}, {Role: "user", Content: clip(product, 300)}})
+	if err != nil {
+		return nil, err
+	}
+	return parseKeywords(text)
+}
+
+var generic = map[string]bool{"ai": true, "tech": true, "startup": true, "startups": true, "saas": true, "coding": true, "software": true, "crypto": true, "marketing": true, "business": true, "app": true, "apps": true, "data": true}
+
+var kwRE = regexp.MustCompile(`^[\p{L}\p{N} .+#\-']{2,40}$`)
+
+func parseKeywords(text string) ([]string, error) {
+	var raw struct {
+		Keywords []string `json:"keywords"`
+	}
+	if err := json.Unmarshal([]byte(text), &raw); err != nil {
+		return nil, fmt.Errorf("keywords: %w", err)
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, k := range raw.Keywords {
+		k = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(k, "#")))
+		k = strings.Join(strings.Fields(k), " ")
+		if !kwRE.MatchString(k) || generic[k] || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, k)
+		if len(out) == 10 {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("keywords: empty answer")
+	}
+	return out, nil
+}

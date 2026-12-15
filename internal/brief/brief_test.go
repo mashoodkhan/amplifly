@@ -15,3 +15,10 @@ func TestParseDropsInventedNumbers(t *testing.T) {
 		t.Fatalf("angles = %v", out.Angles)
 	}
 }
+
+func TestParseKeywords(t *testing.T) {
+	got, err := parseKeywords(`{"keywords":["AI code review","#cursor","ai","cursor","<script>","claude code"]}`)
+	if err != nil || len(got) != 3 || got[0] != "ai code review" || got[1] != "cursor" || got[2] != "claude code" {
+		t.Fatalf("%q %v", got, err)
+	}
+}

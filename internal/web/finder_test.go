@@ -3,6 +3,7 @@ package web
 import (
 	"amplifly/internal/store"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +18,11 @@ import (
 type fakeFinder struct{}
 
 func (fakeFinder) Search(_ context.Context, q string, _ int) ([]finder.Post, error) {
-	return []finder.Post{{ID: "1", Views: 5000, Author: finder.Author{Handle: "devguy", Name: "Dev Guy", Followers: 20000}}}, nil
+	out := []finder.Post{{ID: "1", Views: 5000, Author: finder.Author{Handle: "devguy", Name: "Dev Guy", Followers: 20000}}}
+	for i := 2; i <= 6; i++ {
+		out = append(out, finder.Post{ID: fmt.Sprint(i), Views: 4000, Author: finder.Author{Handle: fmt.Sprintf("dev%d", i), Followers: 20000}})
+	}
+	return out, nil
 }
 func (fakeFinder) UserPosts(_ context.Context, h string) ([]finder.Post, error) {
 	var out []finder.Post
@@ -115,4 +120,38 @@ func TestShortlistProgressOwnerOnly(t *testing.T) {
 	if code, _ := get("77"); code != http.StatusNotFound {
 		t.Fatalf("other user saw progress: %d", code)
 	}
+}
+
+type tinyFinder struct{ fakeFinder }
+
+func (tinyFinder) Search(_ context.Context, q string, _ int) ([]finder.Post, error) {
+	return []finder.Post{{ID: "1", Views: 5000, Author: finder.Author{Handle: "devguy", Followers: 20000}}}, nil
+}
+
+func TestTooFewCreatorsRefunds(t *testing.T) {
+	s, app, _, done := setup(t)
+	defer done()
+	s.Finder = tinyFinder{}
+	req, _ := http.NewRequest(http.MethodPost, app.URL+"/app/finder", strings.NewReader(url.Values{"keywords": {"ai agents"}, "size": {"50"}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://app.test")
+	req.AddCookie(testSession(s, "42"))
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	r, _ := c.Do(req)
+	id := strings.TrimPrefix(r.Header.Get("Location"), "/f/")
+	ss := s.Store.(store.Shortlists)
+	for i := 0; i < 100; i++ {
+		if sl, _, _ := ss.GetShortlist(id); sl != nil && sl.Status != finder.StatusRunning {
+			if !sl.Refunded || sl.Request.Size != 50 {
+				t.Fatalf("not refunded: %+v", sl)
+			}
+			u, _, _ := s.Store.GetUser("42")
+			if u.FinderFreeUsed {
+				t.Fatal("free search not given back")
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("shortlist never finished")
 }

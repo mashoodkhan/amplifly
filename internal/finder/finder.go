@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -21,10 +22,11 @@ const (
 	StatusDone    = "done"
 	StatusFailed  = "failed"
 
-	MaxKeywords     = 5
-	pagesPerKeyword = 2  // ~20 posts a page
-	MaxCandidates   = 30 // recent posts are read for this many
-	ShortlistSize   = 20
+	MaxKeywords   = 8
+	ShortlistSize = 20 // default size
+	MaxSize       = 50
+	// readWorkers: accounts read at once (each read is one small paid call).
+	readWorkers = 6
 
 	// Fair price per 1,000 median views, in USD. A starting assumption for
 	// sponsored X posts in tech niches; campaigns will tune it later.
@@ -38,6 +40,7 @@ type Request struct {
 	MinFollowers int      `json:"min_followers"`
 	MaxFollowers int      `json:"max_followers"`
 	Lang         string   `json:"lang,omitempty"` // "en" or ""
+	Size         int      `json:"size,omitempty"` // creators wanted: 10, 20 or 50 (0 = 20)
 	// Progress, if set, hears how the run is going (for a live progress page).
 	Progress func(Progress) `json:"-"`
 }
@@ -47,6 +50,29 @@ type Progress struct {
 	Stage       string `json:"stage"` // "search", "read", "rank"
 	Done, Total int
 	Seen, Found int // accounts found posting about it; creators that passed
+}
+
+// Want is how many creators the request asks for.
+func (r Request) Want() int {
+	switch {
+	case r.Size <= 0:
+		return ShortlistSize
+	case r.Size > MaxSize:
+		return MaxSize
+	}
+	return r.Size
+}
+
+// candidates is how many accounts we read to fill the list: about three
+// per creator wanted, since many fail the quality and fit checks.
+func (r Request) candidates() int { return min(r.Want()*3+10, 160) }
+
+// pages per keyword search (~20 posts a page).
+func (r Request) pages() int {
+	if r.Want() > 20 {
+		return 4
+	}
+	return 2
 }
 
 func (r Request) report(p Progress) {
@@ -69,6 +95,7 @@ type Shortlist struct {
 	Seen      int       `json:"seen"`     // distinct accounts found in search
 	CostUSD   float64   `json:"cost_usd"` // data cost, for our own accounting
 	Credits   int       `json:"credits"`
+	Refunded  bool      `json:"refunded,omitempty"` // too few found: credit given back
 }
 
 // Creator is one ranked candidate.
@@ -79,14 +106,15 @@ type Creator struct {
 	Bio             string   `json:"bio,omitempty"`
 	Followers       int64    `json:"followers"`
 	Verified        bool     `json:"verified,omitempty"`
-	NichePosts      int      `json:"niche_posts"`  // their posts that matched the search
-	NicheViews      int64    `json:"niche_views"`  // views on those posts
-	Posts           int      `json:"posts"`        // original posts in the sample
-	MedianViews     int64    `json:"median_views"` // per original post
-	EngRate         float64  `json:"eng_rate"`     // engagements / views, %
-	ReachPct        float64  `json:"reach_pct"`    // median views / followers, %
-	PerWeek         float64  `json:"per_week"`     // original posts a week
-	Sponsored       int      `json:"sponsored"`    // posts that look like ads
+	NichePosts      int      `json:"niche_posts"`     // their posts that matched the search
+	Close           bool     `json:"close,omitempty"` // near match, added to fill the list
+	NicheViews      int64    `json:"niche_views"`     // views on those posts
+	Posts           int      `json:"posts"`           // original posts in the sample
+	MedianViews     int64    `json:"median_views"`    // per original post
+	EngRate         float64  `json:"eng_rate"`        // engagements / views, %
+	ReachPct        float64  `json:"reach_pct"`       // median views / followers, %
+	PerWeek         float64  `json:"per_week"`        // original posts a week
+	Sponsored       int      `json:"sponsored"`       // posts that look like ads
 	SponsoredMedian int64    `json:"sponsored_median,omitempty"`
 	Score           int      `json:"score"` // 0-100
 	PriceLow        int      `json:"price_low"`
@@ -153,7 +181,7 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 	for i, kw := range req.Keywords {
 		req.report(Progress{Stage: "search", Done: i, Total: len(req.Keywords), Seen: len(byHandle)})
 		q := Query(kw, req.Lang)
-		posts, err := src.Search(ctx, q, pagesPerKeyword)
+		posts, err := src.Search(ctx, q, req.pages())
 		if err != nil {
 			searchErr = err
 			if len(posts) == 0 {
@@ -198,53 +226,113 @@ func Run(ctx context.Context, src Source, req Request, now time.Time) ([]Creator
 		}
 		return cands[i].nicheLikes+cands[i].nicheViews > cands[j].nicheLikes+cands[j].nicheViews
 	})
-	if len(cands) > MaxCandidates {
-		cands = cands[:MaxCandidates]
+	if n := req.candidates(); len(cands) > n {
+		cands = cands[:n]
 	}
-	var out []Creator
-	for i, c := range cands {
-		req.report(Progress{Stage: "read", Done: i, Total: len(cands), Seen: seen, Found: len(out)})
-		if ctx.Err() != nil {
-			return nil, seen, ctx.Err()
+	// Read candidates' recent posts a few at a time.
+	type result struct {
+		c     Creator
+		close bool // only one recent post on the topic: a near match
+		ok    bool
+	}
+	results := make([]result, len(cands))
+	var mu sync.Mutex
+	done, found := 0, 0
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < readWorkers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				if ctx.Err() != nil {
+					continue
+				}
+				c := cands[i]
+				res := result{}
+				if posts, err := src.UserPosts(ctx, c.a.Handle); err == nil && len(posts) > 0 {
+					res = judge(c.a, posts, c.nichePosts, c.nicheViews, req.Keywords, now)
+				}
+				mu.Lock()
+				results[i] = res
+				done++
+				if res.ok && !res.close {
+					found++
+				}
+				req.report(Progress{Stage: "read", Done: done, Total: len(cands), Seen: seen, Found: found})
+				mu.Unlock()
+			}
+		}()
+	}
+	for i := range cands {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	if ctx.Err() != nil {
+		return nil, seen, ctx.Err()
+	}
+	var out, near []Creator
+	for _, r := range results {
+		switch {
+		case !r.ok:
+		case r.close:
+			near = append(near, r.c)
+		default:
+			out = append(out, r.c)
 		}
-		posts, err := src.UserPosts(ctx, c.a.Handle)
-		if err != nil || len(posts) == 0 {
-			continue // skip one unreadable account, keep going
-		}
-		cr := Score(c.a, posts, now)
-		cr.NicheViews = c.nicheViews
-		// Fit: how many of their own recent posts are on the topic (the search
-		// hit counts once), and whether their bio says it.
-		topic := TopicPosts(posts, req.Keywords)
-		if topic < c.nichePosts {
-			topic = c.nichePosts
-		}
-		cr.NichePosts = topic
-		bioFit := Matches(c.a.Bio, req.Keywords)
-		if cr.Posts < MinPosts {
-			continue // too little to judge
-		}
-		if cr.MedianViews < MinMedianViews {
-			continue // too small to be worth a paid post
-		}
-		if topic < 2 && !bioFit {
-			continue // one lucky post on the topic isn't a niche creator
-		}
-		if bioFit && cr.NichePosts < 3 {
-			cr.NichePosts++ // bio counts as one signal of fit
-		}
-		cr.Score = scoreOf(cr)
-		out = append(out, cr)
 	}
 	req.report(Progress{Stage: "rank", Done: 1, Total: 1, Seen: seen, Found: len(out)})
 	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
-	if len(out) > ShortlistSize {
-		out = out[:ShortlistSize]
+	sort.Slice(near, func(i, j int) bool { return near[i].Score > near[j].Score })
+	want := req.Want()
+	if len(out) > want {
+		out = out[:want]
+	}
+	// Not enough strong matches: fill up with the best close matches, marked.
+	for _, c := range near {
+		if len(out) >= want {
+			break
+		}
+		out = append(out, c)
 	}
 	if len(out) == 0 {
 		return nil, seen, errors.New("no creator in that follower range had enough recent posts to judge")
 	}
 	return out, seen, nil
+}
+
+// judge scores one candidate and decides if it fits.
+func judge(a Author, posts []Post, nichePosts int, nicheViews int64, keywords []string, now time.Time) (r struct {
+	c     Creator
+	close bool
+	ok    bool
+}) {
+	cr := Score(a, posts, now)
+	cr.NicheViews = nicheViews
+	// Fit: how many of their own recent posts are on the topic (the search
+	// hit counts once), and whether their bio says it.
+	topic := TopicPosts(posts, keywords)
+	if topic < nichePosts {
+		topic = nichePosts
+	}
+	bioFit := Matches(a.Bio, keywords)
+	cr.NichePosts = topic
+	if bioFit && cr.NichePosts < 3 {
+		cr.NichePosts++ // bio counts as one signal of fit
+	}
+	if cr.Posts < MinPosts || cr.MedianViews < MinMedianViews {
+		return // too little to judge, or too small for a paid post
+	}
+	r.c, r.ok = cr, true
+	if topic < 2 && !bioFit {
+		// One post on the topic: a close match, not a niche creator.
+		r.close = true
+		r.c.Close = true
+		r.c.Flags = append(r.c.Flags, "Close match: only one recent post on your topic")
+	}
+	r.c.Score = scoreOf(r.c)
+	return
 }
 
 // MinPosts is the fewest settled original posts we judge an account on;
