@@ -70,6 +70,61 @@ type Creator struct {
 	LastClick   time.Time `json:"last_click,omitempty"`
 	Note        string    `json:"note,omitempty"`
 	Live        *Live     `json:"live,omitempty"` // their post's numbers, last check
+	// Draft approval: the creator opens /d/{DraftToken}, sees the brief and
+	// sends their draft; the brand approves it or asks for changes.
+	DraftToken  string    `json:"draft_token,omitempty"`
+	Draft       string    `json:"draft,omitempty"`
+	DraftAt     time.Time `json:"draft_at,omitempty"`
+	DraftStatus string    `json:"draft_status,omitempty"` // submitted, approved, changes
+	DraftNote   string    `json:"draft_note,omitempty"`   // brand's feedback
+}
+
+// Draft states.
+const (
+	DraftSubmitted = "submitted"
+	DraftApproved  = "approved"
+	DraftChanges   = "changes"
+)
+
+// NewToken is an unguessable token for a creator's draft page.
+func NewToken() string {
+	b := make([]byte, 18)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// ValidToken reports whether t looks like a NewToken value.
+func ValidToken(t string) bool {
+	if len(t) != 36 {
+		return false
+	}
+	for _, r := range t {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// FindToken returns the creator with this draft token.
+func (p *Plan) FindToken(tok string) (int, bool) {
+	for i, c := range p.Creators {
+		if c.DraftToken != "" && c.DraftToken == tok {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+// DraftsWaiting counts drafts the brand hasn't answered.
+func (p *Plan) DraftsWaiting() int {
+	n := 0
+	for _, c := range p.Creators {
+		if c.DraftStatus == DraftSubmitted && c.Status != Dropped {
+			n++
+		}
+	}
+	return n
 }
 
 // Live is a posted creator's campaign post as of the last check.

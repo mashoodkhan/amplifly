@@ -280,6 +280,9 @@ func (s *FileStore) DeleteUser(id string) error {
 			var codes []string
 			for _, c := range p.Creators {
 				codes = append(codes, c.Code)
+				if c.DraftToken != "" {
+					codes = append(codes, "d_"+c.DraftToken)
+				}
 			}
 			s.DropTracks(codes)
 			if err := s.DeletePlan(p.ID); err != nil {

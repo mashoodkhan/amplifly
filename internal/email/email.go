@@ -87,3 +87,14 @@ func AlgoUpdate(date string, points []string, link string) (subject, body string
 </div>`, html.EscapeString(date), b.String(), html.EscapeString(link))
 	return subject, body
 }
+
+// DraftReady tells a brand a creator sent their post draft for approval.
+func DraftReady(handle, campaign, link string) (subject, body string) {
+	subject = "@" + handle + " sent a draft for " + campaign
+	body = fmt.Sprintf(`<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1419">
+<h2 style="margin:0 0 12px">@%s sent their post draft</h2>
+<p style="font-size:15px">For your campaign <b>%s</b>. Approve it or ask for changes.</p>
+<p><a href="%s" style="display:inline-block;background:#0f1419;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">Review the draft</a></p>
+</div>`, html.EscapeString(handle), html.EscapeString(campaign), html.EscapeString(link))
+	return subject, body
+}

@@ -37,6 +37,13 @@ func (s *Server) savePlan(p *plan.Plan) error {
 					return err
 				}
 			}
+			if c.DraftToken != "" {
+				if got, ok := tl.TrackPlan(draftKey(c.DraftToken)); !ok || got != p.ID {
+					if err := tl.SetTrack(draftKey(c.DraftToken), p.ID); err != nil {
+						return err
+					}
+				}
+			}
 		}
 	}
 	return nil
@@ -67,7 +74,7 @@ var plansTmpl = template.Must(template.New("plans").Parse(layoutTop + `
 </div>
 <p><button class="btn">Create campaign</button></p></form></div>{{end}}
 <div class="card" style="margin:16px 0"><h3>Your campaigns</h3>
-{{range .List}}<p><a href="/p/{{.ID}}"><b>{{.Name}}</b></a> <span class="sub">{{len .Creators}} creators{{with .LaunchDate}} · launches {{.}}{{end}}</span></p>
+{{range .List}}<p><a href="/p/{{.ID}}"><b>{{.Name}}</b></a> <span class="sub">{{len .Creators}} creators{{with .LaunchDate}} · launches {{.}}{{end}}</span>{{with .DraftsWaiting}} <span class="pill" style="background:#ffe7c2;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px">{{.}} draft{{if gt . 1}}s{{end}} to review</span>{{end}}</p>
 {{else}}<p class="sub">No campaigns yet.</p>{{end}}</div>
 </section>` + layoutBottom))
 
@@ -242,7 +249,7 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 {{range $i, $c := .P.Creators}}
 <details class="pc"{{if eq $.Open $c.Handle}} open{{end}}><summary>
 <span class="pcname">{{if $c.Avatar}}<img src="{{$c.Avatar}}" alt="" width="32" height="32">{{end}}<b>@{{$c.Handle}}</b></span>
-<span class="pill s-{{$c.Status}}">{{$c.Status}}</span>
+<span class="pill s-{{$c.Status}}">{{$c.Status}}</span>{{if eq $c.DraftStatus "submitted"}}<span class="pill d-submitted">draft to review</span>{{end}}
 <span class="sub">{{with $c.Live}}{{if .Missing}}post not found{{else}}<b>{{compact .Views}} views</b>{{if $c.VsUsual}} ({{printf "%.1f" $c.VsUsual}}× usual){{end}}{{if not .Disclosed}} · ⚠ no #ad{{end}}{{end}} · {{else}}{{end}}{{if $c.MedianViews}}{{compact $c.MedianViews}} typical views{{end}}{{if $c.Fee}} · {{money $c.Fee}}{{else if $c.PriceHigh}} · fair ${{$c.PriceLow}}–{{$c.PriceHigh}}{{end}}{{if $c.Clicks}} · {{$c.Clicks}} clicks{{end}}</span>
 </summary>
 {{range $c.Flags}}<p class="fflag">⚠ {{.}}</p>{{end}}
@@ -256,6 +263,16 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 <label>Notes</label><input name="note" maxlength="300" value="{{$c.Note}}">
 <p><button class="btn small">Save</button></p></form>
 {{if and $.P.Link (not $.CanTrack)}}<p class="sub">Tracking links switch on after your first purchase (any credit pack or plan).</p>{{else if $.P.Link}}<p class="sub">Tracking link for @{{$c.Handle}}: <code>{{$.Base}}/go/{{$c.Code}}</code> <button type="button" class="btn ghost small" data-copy="{{$.Base}}/go/{{$c.Code}}">Copy</button><br>Sends people to your link with utm_content={{$c.Handle}}, so your analytics show who brought each visit.</p>{{else}}<p class="sub">Add "Link people should visit" in the brief to get a tracking link per creator.</p>{{end}}
+<div class="draftbox">
+{{if $c.DraftStatus}}<p><b>Their draft</b> <span class="pill d-{{$c.DraftStatus}}">{{if eq $c.DraftStatus "submitted"}}waiting for you{{else if eq $c.DraftStatus "approved"}}approved{{else}}changes asked{{end}}</span></p>
+<blockquote class="draft">{{$c.Draft}}</blockquote>
+<form method="post" action="/p/{{$.P.ID}}/c/{{$c.Handle}}/review"><label>Feedback for @{{$c.Handle}} (optional)</label><input name="note" maxlength="500" value="{{$c.DraftNote}}">
+<p><button class="btn small" name="decision" value="approved">Approve</button> <button class="btn ghost small" name="decision" value="changes">Ask for changes</button></p></form>
+{{end}}
+{{if $c.DraftToken}}<p class="sub">Draft link for @{{$c.Handle}}: <code>{{$.Base}}/d/{{$c.DraftToken}}</code> <button type="button" class="btn ghost small" data-copy="{{$.Base}}/d/{{$c.DraftToken}}">Copy</button><br>They see your brief and their tracking link, send their post draft, and see your feedback. No sign-up.</p>
+{{else if $.CanTrack}}<form method="post" action="/p/{{$.P.ID}}/c/{{$c.Handle}}/draftlink"><p class="sub">Want to approve their post before it goes live? <button class="btn ghost small">Make a draft link</button></p></form>
+{{else}}<p class="sub">Draft approval links switch on after your first purchase.</p>{{end}}
+</div>
 <p class="sub">Outreach message (edit, then send it yourself on X):</p>
 <textarea rows="5" readonly class="dm">{{index $.DMs $i}}</textarea>
 <p><button type="button" class="btn ghost small" data-copyfrom="dm{{$i}}">Copy message</button> <a class="btn ghost small" href="https://x.com/{{$c.Handle}}" rel="noopener" target="_blank">Open @{{$c.Handle}}</a></p>
@@ -290,6 +307,8 @@ var planTmpl = template.Must(template.New("plan").Funcs(template.FuncMap{
 .pc{border-top:1px solid var(--line);padding:10px 0}.pc summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}.pc summary::-webkit-details-marker{display:none}
 .pcname{display:flex;gap:8px;align-items:center}.pcname img{border-radius:50%}
 .pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#eef1f4}.s-contacted{background:#fff4d6}.s-agreed{background:#e3efff}.s-posted{background:#e6f6ec}.s-paid{background:#d9f2e3}.s-dropped{background:#f4e4e4;text-decoration:line-through}
+.d-submitted{background:#ffe7c2}.d-approved{background:#d9f2e3}.d-changes{background:#f8dede}
+.draftbox{border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}.draft{white-space:pre-wrap;margin:6px 0;padding:10px;background:#f7f9f9;border-radius:10px;font-size:14px}
 .fflag{color:#b54708;font-size:13.5px;margin:6px 0}.dm{width:100%;font:inherit;font-size:13.5px}code{background:#f3f4f6;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
 @media(max-width:700px){.pstats{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
 <script>
@@ -428,14 +447,17 @@ func (s *Server) removePlanCreator(w http.ResponseWriter, r *http.Request, u mod
 		http.NotFound(w, r)
 		return
 	}
-	code := p.Creators[i].Code
+	codes := []string{p.Creators[i].Code}
+	if t := p.Creators[i].DraftToken; t != "" {
+		codes = append(codes, draftKey(t))
+	}
 	p.Creators = append(p.Creators[:i], p.Creators[i+1:]...)
 	if err := s.savePlan(p); err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)
 		return
 	}
 	if tl, ok := s.Store.(store.TrackLinks); ok {
-		tl.DropTracks([]string{code})
+		tl.DropTracks(codes)
 	}
 	http.Redirect(w, r, "/p/"+p.ID, http.StatusSeeOther)
 }
@@ -451,6 +473,9 @@ func (s *Server) deletePlan(w http.ResponseWriter, r *http.Request, u model.User
 	var codes []string
 	for _, c := range p.Creators {
 		codes = append(codes, c.Code)
+		if c.DraftToken != "" {
+			codes = append(codes, draftKey(c.DraftToken))
+		}
 	}
 	if tl, ok := s.Store.(store.TrackLinks); ok {
 		tl.DropTracks(codes)
